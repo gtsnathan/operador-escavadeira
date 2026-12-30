@@ -95,7 +95,7 @@ body.touch #hint{display:none}
  <div class="row"><span>Tempo</span><b id="hTime">0:00</b></div>
  <div id="hObj"></div>
  <div class="bar"><label><span>Progresso</span><span id="tProg">0%</span></label><div class="t"><i id="bProg"></i></div></div>
- <div class="bar"><label><span>Concha</span><span id="tBucket">0.0 m³</span></label><div class="t"><i id="bBucket"></i></div></div>
+ <div class="bar"><label><span id="lblLoad">Concha</span><span id="tBucket">0.0 m³</span></label><div class="t"><i id="bBucket"></i></div></div>
  <div class="bar"><label><span>Estabilidade</span><span id="tStab">Boa</span></label><div class="t"><i id="bStab" style="width:100%"></i></div></div>
  <div class="bar" id="truckBar"><label><span>Caminhão</span><span id="tTruck">0.0 / 6 m³</span></label><div class="t"><i id="bTruck"></i></div></div>
  <div id="hStatus"></div>
@@ -152,8 +152,10 @@ body.touch #hint{display:none}
  <div class="card"><div class="stripe"></div><div class="in">
   <h2>Operador de <em>Escavadeira</em></h2>
   <p>Escolha a máquina e a missão. Jogue de dentro da cabine (1ª pessoa) ou de fora (3ª pessoa), no toque, teclado ou controle (PS5, Xbox ou Bluetooth).</p>
-  <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Modelo</div>
-  <div id="modelChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+  <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Máquina</div>
+  <div id="machChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+  <div id="modelRow"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Tamanho da escavadeira</div>
+  <div id="modelChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div></div>
   <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Fabricante da máquina</div>
   <div id="brandChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px"></div>
   <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin:0 0 6px">Missão</div>
@@ -531,7 +533,7 @@ function relax(cx,cz,rad,talus){const [j0,j1]=range(cx,rad),[i0,i1]=range(cz,rad
   for(let o=0;o<4;o++){const n=k+OFF[o],ni=(n/V)|0,nj=n-ni*V;if(ni<1||nj<1||ni>N-1||nj>N-1)continue;
    const diff=H[k]-H[n];if(diff>talus){const m=(diff-talus)*0.3;H[k]-=m;H[n]+=m;mark(i,j);mark(ni,nj);}}}}
 function eraseTracks(x,z,r){if(Math.abs(x)>TRK_H+r||Math.abs(z)>TRK_H+r)return;tctx.globalCompositeOperation='source-over';tctx.setTransform(1,0,0,1,0,0);tctx.fillStyle='#000';tctx.beginPath();tctx.arc((x+TRK_H)*PXM,(z+TRK_H)*PXM,r*PXM,0,Math.PI*2);tctx.fill();trkDirty=true;}
-function dig(tip,maxVol){const r=Math.max(0.5,0.8*SZ),A=CELL*CELL;let vol=0;const [j0,j1]=range(tip.x,r),[i0,i1]=range(tip.z,r);
+function dig(tip,maxVol,rr){const r=rr||Math.max(0.5,0.8*SZ),A=CELL*CELL;let vol=0;const [j0,j1]=range(tip.x,r),[i0,i1]=range(tip.z,r);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,d=Math.hypot(x-tip.x,z-tip.z);if(d>r)continue;
   const k=i*V+j,target=Math.max(BEDROCK,tip.y+(d/r)*(d/r)*0.55);
   if(H[k]>target){let dh=H[k]-target;const room=(maxVol-vol)/A;if(room<=1e-6)break;if(dh>room)dh=room;H[k]-=dh;vol+=dh*A;mark(i,j);}}
@@ -541,7 +543,7 @@ function deposit(px,pz,vol){const r=1.4,s2=2*0.6*0.6,A=CELL*CELL;const [j0,j1]=r
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,d2=(x-px)**2+(z-pz)**2;if(d2<=r*r)sum+=Math.exp(-d2/s2);}
  if(sum<=0)return;
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,d2=(x-px)**2+(z-pz)**2;if(d2>r*r)continue;
-  const k=i*V+j;H[k]=Math.min(9,H[k]+vol/A*Math.exp(-d2/s2)/sum);mark(i,j);}
+  const k=i*V+j;H[k]=Math.min(14,H[k]+vol/A*Math.exp(-d2/s2)/sum);mark(i,j);}
  relax(px,pz,2.6,0.38);relax(px,pz,2.6,0.38);eraseTracks(px,pz,1.6);}
 
 // chão externo
@@ -1074,6 +1076,21 @@ function initTruckPts(){TPTS.length=0;
  TPTS.push([cab,V3(0.5,1.6,1.85)],[cab,V3(0.5,0.5,1.85)],[cab,V3(-0.5,1.8,1.85)]);
  for(const x of [-1.45,0,1.45])TPTS.push([bladeG,V3(x,0.2,0.05)]);}
 const _tq=new THREE.Vector3(),_tl=new THREE.Vector3();
+function truckSnap(pts){pts=pts||TPTS;const a=[];for(const [o,p] of pts){if(o===bladeG&&!bladeG.visible){a.push(null);continue;}const v=p.clone();o.localToWorld(v);a.push(v);}return a;}
+function segBox(a,b,bx){let t0=0,t1=1;const d=[b.x-a.x,b.y-a.y,b.z-a.z],o=[a.x,a.y,a.z],mn=[bx[0],bx[2],bx[4]],mx=[bx[1],bx[3],bx[5]];
+ for(let i=0;i<3;i++){if(Math.abs(d[i])<1e-9){if(o[i]<=mn[i]||o[i]>=mx[i])return -1;}else{let ta=(mn[i]-o[i])/d[i],tb=(mx[i]-o[i])/d[i];if(ta>tb){const t=ta;ta=tb;tb=t;}t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return -1;}}
+ return t0;}
+const inBox=(l,b)=>l.x>b[0]&&l.x<b[1]&&l.y>b[2]&&l.y<b[3]&&l.z>b[4]&&l.z<b[5];
+const penBox=(l,b)=>Math.min(l.x-b[0],b[1]-l.x,l.y-b[2],b[3]-l.y,l.z-b[4],b[5]-l.z);
+// compara onde cada ponto estava e onde ficou: se o caminho cruza uma chapa do caminhão, é batida
+function truckHit(snap,pts){pts=pts||TPTS;const R={hit:false,w:null,l:null,part:'',dv:null};if(!truckG.visible)return R;let best=-1;
+ for(let i=0;i<pts.length;i++){const sp=snap[i];if(!sp)continue;const [o,p]=pts[i];_tq.copy(p);o.localToWorld(_tq);
+  const la=sp.clone().applyMatrix4(truckInv),lb=_tq.clone().applyMatrix4(truckInv);if(la.distanceToSquared(lb)<1e-12)continue;
+  for(const b of TSOL){let bad=false;
+   if(inBox(la,b)){if(inBox(lb,b)&&penBox(lb,b)>penBox(la,b)+1e-4)bad=true;}
+   else if(segBox(la,lb,b)>=0)bad=true;
+   if(bad){const sc=la.distanceTo(lb);if(sc>best){best=sc;R.hit=true;R.w=_tq.clone();R.l=lb;R.part=b[6];R.dv=_tq.clone().sub(sp);}}}}
+ return R;}
 function truckPen(){const R={pen:0,o:null,p:null,w:null,l:null,part:''};if(!truckG.visible)return R;
  for(const [o,p] of TPTS){if(o===bladeG&&!bladeG.visible)continue;_tq.copy(p);o.localToWorld(_tq);_tl.copy(_tq).applyMatrix4(truckInv);
   for(const b of TSOL){if(_tl.x>b[0]&&_tl.x<b[1]&&_tl.y>b[2]&&_tl.y<b[3]&&_tl.z>b[4]&&_tl.z<b[5]){
@@ -1092,7 +1109,7 @@ function dentTruck(worldP,worldDir,depth,radius){let hit=0;
   if(ch){p.needsUpdate=true;m.geometry.computeVertexNormals();m.geometry.computeBoundingSphere();hit++;}}
  return hit;}
 function repairTruck(){for(const m of TDEF){m.geometry.attributes.position.array.set(m.userData.orig);m.geometry.attributes.position.needsUpdate=true;m.geometry.computeVertexNormals();}
- truckBody.userData.ws.material=tGlass;truck.dmg=0;truck.shx=0;truck.rx=truck.rz=truck.vrx=truck.vrz=0;}
+ truckBody.userData.ws.material=tGlass;Object.assign(truck,{dmg:0,shx:0,rx:0,rz:0,vrx:0,vrz:0,roll:0,rv:0,rs:1,slx:0,slz:0,svx:0,svz:0,pushT:-9,tau:0,pax:0,paz:0});truckG.rotation.set(0,0,0);}
 // som metálico de batida (sintetizado)
 function clang(v){if(!AC||!eng||muted)return;const t=AC.currentTime,sr=AC.sampleRate,len=(0.7*sr)|0,b=AC.createBuffer(1,len,sr),d=b.getChannelData(0);
  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*(0.03+0.05*Math.min(1,v))));
@@ -1101,15 +1118,27 @@ function clang(v){if(!AC||!eng||muted)return;const t=AC.currentTime,sr=AC.sample
  const lo=AC.createBiquadFilter();lo.type='lowpass';lo.frequency.value=160;n.connect(lo);lo.connect(g);g.connect(eng.lp);n.start(t);}
 let lastClang=0;
 // impacto: amassa, balança o caminhão, empurra se for forte, avisa o dano
-function truckImpact(R,speed,dirW){if(!R.w)return;
- const S3=SZ*SZ*SZ,e=speed*Math.sqrt(S3);
- if(e>0.18&&clock-lastClang>0.22){lastClang=clock;
-  const depth=clamp(0.05+e*0.12,0,0.3),rad=0.26+0.18*Math.min(1.4,SZ)+e*0.05;
+let simDt=1/30;
+function truckPush(R,dirW,press,kind){if(truck.state==='tombado'||truck.state==='hidden'||!R.l)return;
+ const pr=clamp(press,0.25,1),F0=(kind==="drive"?150000:80000)*MSZ*MSZ*pr*pr;
+ _dl.copy(dirW).normalize().transformDirection(truckInv);
+ const fx=F0*_dl.x,fy=F0*_dl.y,fz=F0*_dl.z,m=11000+truck.load*1600,g=9.81,W=1.25,hc=1.25+Math.min(1,truck.load/TCAP)*0.35;
+ truck.pushT=clock;
+ // escorrega quando a força vence o atrito dos pneus
+ const N=Math.max(0,m*g-fy),fh=Math.hypot(fx,fz),mu=0.75;
+ truck.pax=0;truck.paz=0;if(fh>mu*N){const ex=(fh-mu*N)/m;truck.pax=fx/fh*ex;truck.paz=fz/fh*ex*0.35;}
+ // tomba: torque da força em volta das rodas do lado empurrado contra o peso do caminhão
+ const r=R.l,s=Math.abs(fx)>Math.max(0,fy)*0.5?(Math.sign(fx)||1):-(Math.sign(r.x)||1);
+ if(truck.roll<1e-4)truck.rs=s;
+ truck.tau=0;if(s===truck.rs){const L=Math.hypot(W,hc);truck.tau=(Math.abs(fx)*Math.max(0,r.y)+Math.max(0,fy)*Math.abs(r.x-s*W))/(m*L*L);}}
+function truckImpact(R,speed,dirW,press,kind){if(!R.w)return;truckPush(R,dirW,press==null?0.6:press,kind||'arm');
+ const S3=MSZ*MSZ*MSZ,e=speed*Math.sqrt(S3);
+ if(e>0.6&&clock-lastClang>0.22){lastClang=clock;
+  const depth=clamp(0.02+(e-0.5)*0.12,0,0.3),rad=0.26+0.18*Math.min(1.4,MSZ)+e*0.05;
   _dd.copy(dirW).normalize();dentTruck(R.w,_dd,depth,rad);
   if(R.part==='cabine'&&R.l.z>3.45&&R.l.y>1.9&&e>0.5)truckBody.userData.ws.material=tGlassCrack;
   truck.dmg=Math.min(100,(truck.dmg||0)+depth*22);
   _dl.copy(_dd).transformDirection(truckInv);truck.vrz+=-_dl.x*e*0.06;truck.vrx+=_dl.z*e*0.04;
-  if(e>0.9&&truck.state==='parked'){truck.shx=clamp((truck.shx||0)+_dl.x*Math.min(0.25,e*0.06),-1.4,1.4);}
   clang(e);rumble(Math.min(1,0.4+e*0.4),0.7,180);
   for(let k=0;k<Math.min(14,4+e*6);k++)spawn(R.w.x,R.w.y,R.w.z,(rnd()-.5)*2,1+rnd()*1.5,(rnd()-.5)*2);
   if(clock-(truck.lastMsg||0)>2.5){truck.lastMsg=clock;toast(`Bateu no caminhão (${R.part})! Dano ${truck.dmg.toFixed(0)}%`);}}
@@ -1262,14 +1291,15 @@ function updParticles(dt){for(let k=0;k<PN;k++){
 // Estado do jogo
 // =====================================================================
 let CAP=1.2,TCAP=6;const GOAL=3;
-const LIM={boom:[-0.55,1.1],stick:[0.35,2.75],bucket:[-1.15,2.5]};
+const LIM={boom:[-0.5,1.05],stick:[0.55,2.6],bucket:[-1.0,1.85]};
+function cush(v,x,lo,hi){const m=0.16;if(v>0&&hi-x<m)return v*(0.2+0.8*(hi-x)/m);if(v<0&&x-lo<m)return v*(0.2+0.8*(x-lo)/m);return v;}
 const st={},vel={},truck={};
 let loads=0,total=0,gameTime=0,done=false,freeMode=false,started=false;
 function resetState(){
  Object.assign(st,{x:0,z:0,yaw:0,swing:0,boom:0.6,stick:1.6,bucket:1.0,load:0,y:0,pitch:0,roll:0,lift:0});
  Object.assign(vel,{drive:0,turn:0,swing:0,boom:0,stick:0,bucket:0});
  Object.assign(DYN,{az:0,vz:0,ax:0,vx:0,bz:0,wz:0,bx:0,wx:0,am:0,vPrev:0});for(const P of PARTS)P.init=false;
- Object.assign(truck,{state:'parked',load:0,z:TRUCK_Z,v:0,lastZ:TRUCK_Z,dmg:0,shx:0,rx:0,rz:0,vrx:0,vrz:0});repairTruck();
+ Object.assign(truck,{state:'parked',load:0,z:TRUCK_Z,v:0,lastZ:TRUCK_Z});repairTruck();
  loads=0;total=0;gameTime=0;done=false;freeMode=false;
  for(let k=0;k<PN;k++)P.l[k]=0;
  followTerrain(0,true);setJoints();
@@ -1350,10 +1380,13 @@ function hydStep(I,dt){const lf=st.load/CAP;
  const tB=I.boom*sc*(I.boom>0?1-0.3*lf:1.12),tS=I.stick*sc*(1-0.12*lf),tK=I.bucket*sc;
  const lim=(k,t,A)=>{if(Math.abs(t)<Math.abs(vel[k])||t*vel[k]<0)A*=2.5;vel[k]+=clamp((t-vel[k])*Math.min(1,dt*9),-A*dt,A*dt);};
  lim('boom',tB,3.0/(1+0.6*lf));lim('stick',tS,3.4/(1+0.4*lf));lim('bucket',tK,5.5);
+ // encostado no caminhão: o cilindro trava e só empurra devagar (pressão máxima, sem ganhar velocidade)
+ if(clock-(truck.stall||-9)<0.3)for(const k of ['boom','stick','bucket','swing'])vel[k]=clamp(vel[k],-0.12,0.12);
+ if(clock-(truck.stallD||-9)<0.3)vel.drive=clamp(vel.drive,-0.1,0.1);
  // giro: o motor de giro tem torque fixo; braço esticado e concha cheia = mais inércia, demora a parar
  const Isw=partsUpdate(dt);if(!swI0)swI0=Isw;const Irel=Math.max(0.5,Isw/swI0);
  const brk=Math.abs(I.swing)<Math.abs(vel.swing)-0.02||I.swing*vel.swing<0,As=(brk?2.8:1.5)/Irel;
- vel.swing+=clamp(I.swing-vel.swing,-As*dt,As*dt);}
+ vel.swing+=clamp(I.swing-vel.swing,-As*dt,As*dt);if(clock-(truck.stall||-9)<0.3)vel.swing=clamp(vel.swing,-0.12,0.12);}
 
 const LIFT_MAX=0.17;
 function placeExc(){_eB.set(st.pitch,st.yaw,st.roll,'YXZ');_qB.setFromEuler(_eB);
@@ -1380,7 +1413,7 @@ function applyModel(i){modelIdx=(i+MODELS.length)%MODELS.length;const m=MODELS[m
  for(const P of PARTS)P.init=false;tpDist=clamp(13*SZ,7,34);
  document.querySelectorAll('#modelChips .chip').forEach((c,k)=>c.classList.toggle('on',k===modelIdx));
  try{localStorage.setItem('escav_model',String(modelIdx));}catch(_){}
- followTerrain(0,true);setJoints();updShoes(true);camInit=false;}
+ followTerrain(0,true);setJoints();updShoes(true);camInit=false;if(typeof MACH!=='undefined'&&MACH==='escavadeira')MSZ=SZ;}
 {const box=document.getElementById('modelChips');if(box)MODELS.forEach((m,k)=>{const c=document.createElement('button');c.className='chip';c.title=m.desc;
   c.innerHTML=`<b>${m.name}</b>&nbsp;<span style="opacity:.7">${m.ton}</span>`;c.onclick=()=>{applyModel(k);toast(m.name+' '+m.ton+': '+m.desc);};box.appendChild(c);});}
 
@@ -1592,10 +1625,14 @@ function readInput(){
  const I={drive:K('KeyW')-K('KeyS'),turn:K('KeyA')-K('KeyD'),swing:K('KeyQ')-K('KeyE')+K('ArrowLeft')-K('ArrowRight'),
   boom:K('KeyI')-K('KeyK')+K('ArrowUp')-K('ArrowDown'),stick:K('KeyJ')-K('KeyL'),bucket:K('KeyU')-K('KeyO')};
  const lx=dz(JL.x),ly=dz(JL.y),rx=dz(JR.x),ry=dz(JR.y);
- if(driveMode){I.drive+=ly;I.turn-=lx;}else{I.swing-=lx;I.stick-=ly;}
- I.boom+=ry;I.bucket-=rx;
+ // escavadeira e retro (modo braço): esquerdo = giro/braço; trator, patrola e pá: esquerdo = dirigir
+ const armMode=MACH==='escavadeira'||(MACH==='retro'&&RT.back);
+ if(driveMode||!armMode){I.drive+=ly;I.turn-=lx;}else{I.swing-=lx;I.stick-=ly;}
+ I.boom+=ry;if(MACH==='patrol')I.swing-=rx;else I.bucket-=rx;
  {const gp=pad.gp;if(gp){const a=i=>dz(gp.axes[i]||0),b=i=>gp.buttons[i]?gp.buttons[i].value:0;
-   I.swing-=a(0);I.stick+=a(1);I.bucket-=a(2);I.boom-=a(3);I.drive+=b(7)-b(6);I.turn+=b(4)-b(5);}}
+   if(armMode){I.swing-=a(0);I.stick+=a(1);}else{I.turn-=a(0);I.drive-=a(1);}
+   if(MACH==='patrol'){I.swing-=a(2);I.bucket+=(gp.buttons[14]&&gp.buttons[14].pressed?1:0)-(gp.buttons[15]&&gp.buttons[15].pressed?1:0);}else I.bucket-=a(2);
+   I.boom-=a(3);I.drive+=b(7)-b(6);I.turn+=b(4)-b(5);}}
  for(const k in I)I[k]=clamp(I[k],-1,1);return I;}
 
 let camMode='tp',tpYaw=0.35,tpPitch=0.36,tpDist=13,fpYaw=0,fpPitch=-0.28,skipBlur=2;
@@ -1692,6 +1729,7 @@ function stampTires(){if(truck.v<0.05)return;const z0=Math.min(truck.lastZ,truck
  if(rnd()<truck.v*0.25*partMul)for(const s of [1,-1])puff(TRUCK_X+s*1.1,getH(TRUCK_X,truck.z)+0.3,truck.z-2.6,(rnd()-.5)*0.6,0.4,-truck.v*0.15,2.8,0.8,3.6,0.4,DUSTC);}
 
 function update(dt){
+ if(MACH!=='escavadeira'){machUpdate(dt);return;}
  clock+=dt;
  const I=readInput();
  hydStep(I,dt);
@@ -1700,7 +1738,8 @@ function update(dt){
   if(m1>0.03&&m1>m0+0.004){const keepW=DYN.warn,kp=[DYN.pz,DYN.px,DYN.margin];Object.assign(DYN,k0);[DYN.pz,DYN.px,DYN.margin]=kp;DYN.vz*=0.3;DYN.vx*=0.3;DYN.wz=Math.min(DYN.wz,0);DYN.wx=Math.min(DYN.wx,0);DYN.warn=keepW;placeExc();setJoints();}}
  const full=st.load>=CAP-1e-4;let dirtSnd=0;
  // ---- andar: a concha raspa o chão (cava) ou, se não der, a máquina para
- const pre=measure(),px=st.x,pz=st.z,pyaw=st.yaw,tp0=truckPen().pen;
+ simDt=dt;
+ const pre=measure(),px=st.x,pz=st.z,pyaw=st.yaw,ts0=truckSnap();
  st.yaw+=vel.turn*0.65*dt;
  const sp=vel.drive*VMAX*dt,nx=st.x+Math.sin(st.yaw)*sp,nz=st.z+Math.cos(st.yaw)*sp;
  const ahead=getH(nx+Math.sin(st.yaw)*2*Math.sign(sp||1),nz+Math.cos(st.yaw)*2*Math.sign(sp||1));
@@ -1712,15 +1751,15 @@ function update(dt){
    else{st.x=px;st.z=pz;st.yaw=pyaw;vel.drive=0;vel.turn=0;followTerrain(0,false);setJoints();
     if(clock-lastFullWarn>3){toast(full?'Concha cheia: levante o braço para andar':'A concha está travando no chão: levante o braço');lastFullWarn=clock;}}}}
  // ---- contato com o caminhão andando ou girando a esteira: para, amassa e balança o caminhão
- {const R=truckPen();if(R.pen>0.01&&R.pen>tp0+1e-4){const w1=R.w.clone();st.x=px;st.z=pz;st.yaw=pyaw;followTerrain(0,false);setJoints();
-   _tq.copy(R.p);R.o.localToWorld(_tq);const dv=w1.sub(_tq);truckImpact(R,dv.length()/dt,dv);vel.drive=0;vel.turn*=0.2;DYN.vz+=dv.length()/dt*0.02;}}
+ {const R=truckHit(ts0);if(R.hit){st.x=px;st.z=pz;st.yaw=pyaw;followTerrain(0,false);setJoints();
+   truckImpact(R,R.dv.length()/dt,R.dv,Math.max(Math.abs(I.drive),Math.abs(I.turn)),'drive');vel.drive*=0.1;vel.turn*=0.2;truck.stallD=clock;DYN.vz+=R.dv.length()/dt*0.02;}}
  // ---- braço com contato real: só entra na terra cortando (fechando a concha ou puxando o braço)
- const c0=measure(),tip0=tip.clone(),tpA=truckPen().pen;
+ const c0=measure(),tip0=tip.clone(),tsA=truckSnap();
  const prev={swing:st.swing,boom:st.boom,stick:st.stick,bucket:st.bucket};
  st.swing+=vel.swing*0.65*ARMSPD*dt;
- st.boom=clamp(st.boom+vel.boom*0.5*ARMSPD*dt,LIM.boom[0],LIM.boom[1]);
- st.stick=clamp(st.stick+vel.stick*0.7*ARMSPD*dt,LIM.stick[0],LIM.stick[1]);
- st.bucket=clamp(st.bucket+vel.bucket*1.15*ARMSPD*dt,LIM.bucket[0],LIM.bucket[1]);
+ st.boom=clamp(st.boom+cush(vel.boom,st.boom,...LIM.boom)*0.5*ARMSPD*dt,LIM.boom[0],LIM.boom[1]);
+ st.stick=clamp(st.stick+cush(vel.stick,st.stick,...LIM.stick)*0.7*ARMSPD*dt,LIM.stick[0],LIM.stick[1]);
+ st.bucket=clamp(st.bucket+cush(vel.bucket,st.bucket,...LIM.bucket)*1.15*ARMSPD*dt,LIM.bucket[0],LIM.bucket[1]);
  setJoints();
  let c1=measure();const tip1=tip.clone();
  const cutting=!full&&tip.y>BEDROCK+0.1&&(vel.bucket>0.08||vel.stick>0.08);
@@ -1754,8 +1793,8 @@ function update(dt){
    vel.boom*=0.3;vel.stick*=0.3;vel.bucket*=0.3;vel.swing*=0.3;
    if(full&&clock-lastFullWarn>3){toast('Concha cheia! Levante a lança e despeje no caminhão');lastFullWarn=clock;}}}
  // ---- braço, concha ou contrapeso batendo no caminhão
- {const R=truckPen();if(R.pen>0.01&&R.pen>tpA+1e-4){const w1=R.w.clone();Object.assign(st,prev);setJoints();
-   _tq.copy(R.p);R.o.localToWorld(_tq);const dv=w1.sub(_tq);truckImpact(R,dv.length()/dt,dv);vel.swing*=0.1;vel.boom*=0.2;vel.stick*=0.2;vel.bucket*=0.2;}}
+ {const R=truckHit(tsA);if(R.hit){Object.assign(st,prev);setJoints();
+   truckImpact(R,R.dv.length()/dt,R.dv,Math.max(Math.abs(I.swing),Math.abs(I.boom),Math.abs(I.stick),Math.abs(I.bucket)),'arm');vel.swing*=0.1;vel.boom*=0.1;vel.stick*=0.1;vel.bucket*=0.1;truck.stall=clock;}}
  // a máquina desce de volta quando você para de forçar (se a concha deixar)
  if(st.lift>0&&!pressing&&!(vel.boom<-0.05&&b1>0.02)){const keep=st.lift;st.lift=Math.max(0,st.lift-(vel.boom>0.05?0.7:0.4)*dt);placeExc();setJoints();
   const c=measure();if(blkOf(c)>0.05&&blkOf(c)>b1+1e-4){st.lift=keep;placeExc();setJoints();}}
@@ -1785,6 +1824,9 @@ function update(dt){
  exhAcc+=dt*(2.5+act*16)*partMul;while(exhAcc>1){exhAcc--;stack.getWorldPosition(_w);puff(_w.x,_w.y+0.3,_w.z,(rnd()-.5)*0.25,1.3+act*0.9,(rnd()-.5)*0.25,1.8+rnd(),0.22,1.9+act,0.25+act*0.25,SMOKEC);}
  updAudio(clamp((Math.abs(vel.swing)+Math.abs(vel.boom)+Math.abs(vel.stick)+Math.abs(vel.bucket))/1.4,0,1),clamp(Math.abs(vel.drive)+Math.abs(vel.turn)*0.6,0,1),act,dirtSnd);
 }
+function tipOver(){truck.state='tombado';truck.tipT=clock;truck.v=0;
+ if(truck.load>0.05){const bx=truckG.position.x+truck.rs*2.4,bz=truckG.position.z-0.6;for(let k=0;k<4;k++)deposit(bx+(rnd()-.5),bz-1.8+k*1.2,truck.load/4);truck.load=0;flushTerrain();}
+ toast('O CAMINHÃO TOMBOU! Força demais na lateral da caçamba.',4200);setStatus('Caminhão tombado: o guincho está a caminho');}
 function truckFull(){
  truck.state='leaving';truck.v=0;loads++;playOnce('truck',0.9);rumble(0.7,0.5,300);
  toast(`Caminhão carregado! (${loads}${freeMode?'':' / '+GOAL})`);
@@ -1793,7 +1835,21 @@ function updTruck(dt){
  if(truck.state==='hidden'){truckG.visible=false;truckInv.identity();return;}truckG.visible=true;
  if(truck.state==='leaving'){truck.v=Math.min(9,truck.v+2.2*dt);truck.z+=truck.v*dt;if(truck.z>80){truck.state='returning';truck.z=-80;truck.lastZ=-80;truck.load=0;truck.v=9;repairTruck();setStatus('Novo caminhão chegando…');}}
  else if(truck.state==='returning'){truck.v=clamp((TRUCK_Z-truck.z)*0.9,0.5,9);truck.z+=truck.v*dt;if(truck.z>=TRUCK_Z){truck.z=TRUCK_Z;truck.v=0;truck.state='parked';setStatus('Caminhão pronto para carregar');}}
- truckG.position.set(TRUCK_X+(truck.shx||0),Math.max(getH(TRUCK_X,truck.z),-0.5)*0.9,truck.z);
+ // escorregão: atrito freia quando ninguém está empurrando
+ // a força da máquina continua enquanto ela estiver encostada e forçando (cilindro travado na pressão máxima)
+ const pushing=clock-truck.pushT<0.35&&truck.state!=='tombado';
+ if(pushing){truck.svx+=truck.pax*dt;truck.svz+=truck.paz*dt;if(truck.tau>0)truck.rv+=truck.tau*dt;}
+ if(!pushing||(!truck.pax&&!truck.paz)){const sp=Math.hypot(truck.svx,truck.svz);if(sp>0){const k=Math.max(0,sp-5.4*dt)/sp;truck.svx*=k;truck.svz*=k;}}
+ truck.slx=clamp(truck.slx+truck.svx*dt,-18,6);truck.slz=clamp(truck.slz+truck.svz*dt,-3,3);
+ // tombamento: gira sobre as rodas; passou do ponto de equilíbrio, cai de lado
+ if(truck.roll>0||truck.rv>0||(pushing&&truck.tau>0)){const W=1.25,hc=1.25+Math.min(1,truck.load/TCAP)*0.35,L=Math.hypot(W,hc),phi0=Math.atan2(W,hc);
+  truck.rv+=-9.81*Math.sin(phi0-truck.roll)/L*dt;truck.rv*=Math.exp(-0.5*dt);truck.roll+=truck.rv*dt;
+  if(truck.roll<=0){if(truck.rv<-0.35){clang(Math.min(1,-truck.rv*0.6));rumble(0.6,0.6,220);}truck.roll=0;truck.rv=0;}
+  if(truck.roll>=1.5){truck.roll=1.5;if(truck.rv>0.6){clang(1.4);rumble(1,1,600);for(let k=0;k<30;k++)puff(truckG.position.x+truck.rs*2,getH(truckG.position.x,truckG.position.z)+0.3,truckG.position.z+(rnd()-.5)*7,(rnd()-.5)*2,0.5+rnd(),(rnd()-.5)*2,3,1,4,0.4,DUSTC);}truck.rv=0;if(truck.state!=='tombado')tipOver();}}
+ if(truck.state==='tombado'&&clock-truck.tipT>7){toast('O guincho levou o caminhão tombado. Vem outro vazio.');truck.state='returning';truck.z=-80;truck.lastZ=-80;truck.load=0;truck.v=9;repairTruck();}
+ const tbx=TRUCK_X+truck.slx,tbz=truck.z+truck.slz;
+ truckG.position.set(tbx,Math.max(getH(tbx,tbz),-0.5)*0.9,tbz);
+ if(truck.roll>0){truckG.rotation.set(0,0,-truck.rs*truck.roll);_pvL.set(truck.rs*1.25,0,0);_tmpv.copy(_pvL).applyEuler(truckG.rotation);truckG.position.add(_pvL.sub(_tmpv));}else truckG.rotation.set(0,0,0);
  // suspensão: a carroceria balança depois de uma batida
  {const k=60,c=4.5;truck.vrx+=(-k*truck.rx-c*truck.vrx)*dt;truck.vrz+=(-k*truck.rz-c*truck.vrz)*dt;truck.rx+=truck.vrx*dt;truck.rz+=truck.vrz*dt;
   truck.rx=clamp(truck.rx,-0.08,0.08);truck.rz=clamp(truck.rz,-0.1,0.1);truckBody.rotation.set(truck.rx,0,truck.rz);truckBody.position.y=Math.abs(truck.rz)*0.6;}
@@ -1801,6 +1857,363 @@ function updTruck(dt){
  for(const w of tWheels)w.rotation.x+=truck.v*dt/0.55;
  const f=Math.min(1,truck.load/TCAP),h=Math.max(0.01,f*0.9);
  tDirt.visible=tHeap.visible=f>0.005;tDirt.scale.y=h;tDirt.position.y=1.46+h/2;tHeap.scale.set(1.05,0.05+0.45*f,2.4);tHeap.position.y=1.46+h;}
+// =====================================================================
+// Outras máquinas: trator de esteira, motoniveladora (patrola) e retroescavadeira
+// =====================================================================
+const MACHS=[
+ {key:'escavadeira',name:'Escavadeira',desc:'Cava, carrega caminhão, abre vala e açude.'},
+ {key:'trator',name:'Trator de esteira',desc:'Lâmina para cortar barranco e empurrar terra. O melhor para abrir estrada no morro.'},
+ {key:'patrol',name:'Motoniveladora',desc:'Patrola: lâmina comprida no meio, gira e desloca. Para nivelar e acabar a estrada.'},
+ {key:'retro',name:'Retroescavadeira',desc:'Pá carregadeira na frente e braço escavador atrás. ✕ / P troca entre pá e retro.'}];
+let MACH='escavadeira';try{const r=localStorage.getItem('escav_mach');if(r&&MACHS.some(m=>m.key===r))MACH=r;}catch(_){}
+let MSZ=1;
+const MV={x:0,z:0,y:0,yaw:0,pitch:0,roll:0,v:0,w:0,steer:0};
+const POSE={x:0,y:0,z:0,yaw:0,S:1,fp:null,blur:null,stack:null,L:5.2,W:3.6};
+const _mq=new THREE.Vector3(),_mq2=new THREE.Vector3(),_mE=new THREE.Euler();
+function shoeGeoW(w){return mergeParts([[new THREE.BoxGeometry(w,0.026,0.186)],[new THREE.BoxGeometry(w,0.05,0.034),0,0.036,0.035],[new THREE.BoxGeometry(w*0.97,0.02,0.05),0,0.02,-0.06],
+ [new THREE.BoxGeometry(0.06,0.066,0.2),0.14,-0.045,0],[new THREE.BoxGeometry(0.06,0.066,0.2),-0.14,-0.045,0]]);}
+// esteira genérica: caminho fechado (z,y) por onde as sapatas correm
+function trackRig(parent,x,ctrl,shoeW){const P=ctrl.map(p=>V3(0,p[1],p[0])),curve=new THREE.CatmullRomCurve3(P,true,'centripetal',0.5);
+ const L=curve.getLength(),N=Math.round(L/0.19),LUT=[];let cy=0,cz=0;for(const p of ctrl){cz+=p[0];cy+=p[1];}const ctr=V3(0,cy/ctrl.length,cz/ctrl.length);
+ for(let i=0;i<720;i++){const u=i/720,p=curve.getPointAt(u),t=curve.getTangentAt(u),n=V3(0,-t.z,t.y);if(n.dot(p.clone().sub(ctr))<0)n.negate();LUT.push([p,n,new THREE.Vector3(1,0,0).cross(n)]);}
+ const im=new THREE.InstancedMesh(shoeGeoW(shoeW),shoeMat,N);im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;parent.add(im);
+ const R={im,N,L,LUT,x,last:1e9,rolls:[],travel:0};updRig(R);return R;}
+function updRig(R){if(Math.abs(R.travel-R.last)<1e-4)return;R.last=R.travel;const base=((-R.travel/R.L)%1+1)%1;
+ for(let i=0;i<R.N;i++){const u=(base+i/R.N)%1,e=R.LUT[(u*720)|0];_sm.makeBasis(XAX,e[1],e[2]);_sm.setPosition(R.x,e[0].y,e[0].z);R.im.setMatrixAt(i,_sm);}
+ R.im.instanceMatrix.needsUpdate=true;for(const [g,r] of R.rolls)g.rotation.x=R.travel/r;}
+// pneu grande com garras em V
+const _tq4=new THREE.Quaternion(),_ts=new THREE.Vector3(1,1,1),_tp=new THREE.Vector3();
+function bigTire(parent,x,y,z,r,w,rimMat,steer){const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);const g=new THREE.Group();pivot.add(g);
+ const tg=new THREE.CylinderGeometry(r*0.93,r*0.93,w,36);tg.rotateZ(Math.PI/2);g.add(shade(new THREE.Mesh(tg,M.rubber)));
+ const sw=new THREE.TorusGeometry(r*0.78,r*0.15,10,36);sw.rotateY(Math.PI/2);for(const o of [-w/2+r*0.12,w/2-r*0.12]){const t=shade(new THREE.Mesh(sw,M.rubber));t.position.x=o;g.add(t);}
+ const n=Math.round(r*24),lg=new THREE.BoxGeometry(w*0.44,0.07*r,0.11*r),lm=new THREE.InstancedMesh(lg,M.rubber,n*2);lm.castShadow=true;lm.frustumCulled=false;let k=0;
+ for(let i=0;i<n;i++)for(const sd of [-1,1]){const a=i/n*Math.PI*2+(sd>0?Math.PI/n:0);_tq4.setFromEuler(_mE.set(a,0,0,'XYZ'));const q2=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,sd*0.5,0));_tq4.multiply(q2);
+  _tp.set(sd*w*0.24,Math.cos(a)*r*0.96,Math.sin(a)*r*0.96);_sm.compose(_tp,_tq4,_ts);lm.setMatrixAt(k++,_sm);}
+ g.add(lm);addCyl(g,r*0.56,w*0.92,rimMat,0,0,0,'x',26);addCyl(g,r*0.22,w+0.05,M.dark,0,0,0,'x',14);
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;addCyl(g,0.022,w+0.07,M.steel,0,Math.cos(a)*r*0.33,Math.sin(a)*r*0.33,'x',6);}
+ return {pivot,g,r};}
+function fitCyl(cyls,set,lo,hi){let a=1e9,b=0;for(let i=0;i<=20;i++){set(lo+(hi-lo)*i/20);for(const c of cyls){const d=c.ends();a=Math.min(a,d);b=Math.max(b,d);}}for(const c of cyls)c.fit(a,b);}
+// apoio no chão para qualquer máquina: 4 pontos (frente, trás, esquerda, direita)
+function groundPose(g,Lf,Lb,W){const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw),lx=Math.cos(MV.yaw),lz=-Math.sin(MV.yaw);
+ const hF=getH(MV.x+fx*Lf,MV.z+fz*Lf),hB=getH(MV.x-fx*Lb,MV.z-fz*Lb),hL=getH(MV.x+lx*W,MV.z+lz*W),hR=getH(MV.x-lx*W,MV.z-lz*W);
+ MV.y=(hF+hB+hL+hR)/4;MV.pitch=Math.atan2(hB-hF,Lf+Lb);MV.roll=Math.atan2(hL-hR,2*W);
+ g.position.set(MV.x,MV.y,MV.z);g.rotation.set(MV.pitch,MV.yaw,MV.roll,'YXZ');g.updateMatrixWorld(true);}
+// ---- terra: cortar até a altura da lâmina e aterrar buracos com a terra carregada
+function cutTo(x,z,y,r){const A=CELL*CELL;let vol=0;const [j0,j1]=range(x,r),[i0,i1]=range(z,r);
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=-HALF+j*CELL,cz=-HALF+i*CELL;if(Math.hypot(cx-x,cz-z)>r)continue;const k=i*V+j,t=Math.max(BEDROCK,y);if(H[k]>t){vol+=(H[k]-t)*A;H[k]=t;mark(i,j);}}
+ return vol;}
+function fillTo(x,z,y,maxVol,r){const A=CELL*CELL;let vol=0;const [j0,j1]=range(x,r),[i0,i1]=range(z,r);
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=-HALF+j*CELL,cz=-HALF+i*CELL;if(Math.hypot(cx-x,cz-z)>r)continue;const k=i*V+j;if(H[k]<y){let dh=y-H[k];const room=(maxVol-vol)/A;if(room<=1e-6)return vol;if(dh>room)dh=room;H[k]+=dh;vol+=dh*A;mark(i,j);}}
+ return vol;}
+// lâmina genérica: pts = pontos da aresta de corte no referencial da lâmina
+function bladeSoil(B,obj,pts,moving,dt){let maxD=0,cutV=0,any=false;const n=pts.length;
+ for(let i=0;i<n;i++){_mq.copy(pts[i]);obj.localToWorld(_mq);if(Math.abs(_mq.x)>HALF-1.2||Math.abs(_mq.z)>HALF-1.2)continue;const h=getH(_mq.x,_mq.z),d=h-_mq.y;
+  if(d>-0.05)any=true;
+  if(d>0.004){maxD=Math.max(maxD,d);if(moving){const v=cutTo(_mq.x,_mq.z,_mq.y,B.r);B.load+=v;cutV+=v;}}
+  else if(moving&&B.load>0.01&&d<-0.03){const f=fillTo(_mq.x,_mq.z,_mq.y,Math.min(B.load,B.cap*0.06),B.r);B.load-=f;}}
+ // lâmina cheia: o excesso escorre pelas pontas (leiras)
+ if(B.load>B.cap){const ex=B.load-B.cap;B.load=B.cap;for(const e of [pts[0],pts[n-1]]){_mq.copy(e);_mq.x+=Math.sign(e.x)*0.7;_mq.z+=0.2;obj.localToWorld(_mq);deposit(_mq.x,_mq.z,ex/2);}}
+ // motoniveladora: a terra corre pela lâmina inclinada e sai pela ponta de trás
+ if(B.windrow&&moving&&B.load>0.02){const k=Math.min(B.load,B.load*2.2*dt+0.01);const e=pts[B.windrow>0?n-1:0];_mq.copy(e);_mq.x+=Math.sign(e.x)*0.55;obj.localToWorld(_mq);deposit(_mq.x,_mq.z,k);B.load-=k;}
+ // lâmina levantada: a terra que estava na frente cai ali
+ if(!any&&B.load>0.01&&!B.hold){const k=Math.min(B.load,B.load*3*dt+0.02);_mq.set(0,0,0.6);_mq.add(pts[(n/2)|0]);obj.localToWorld(_mq);deposit(_mq.x,_mq.z,k);B.load-=k;}
+ if(cutV>0)eraseTracks(_mq.x,_mq.z,1.0);
+ return {maxD,cutV,any};}
+function dumpAt(p,amt){let inTruck=false;
+ if(truck.state==='parked'){_p.copy(p).applyMatrix4(truckInv);if(Math.abs(_p.x)<1.12&&_p.z>-3.15&&_p.z<1.85&&_p.y>1.2)inTruck=true;}
+ if(inTruck){truck.load+=amt;if(truck.load>=TCAP){const over=truck.load-TCAP;truck.load=TCAP;truckFull();if(over>0)deposit(p.x,p.z,over);}}
+ else if(Math.abs(p.x)<HALF-1.5&&Math.abs(p.z)<HALF-1.5)deposit(p.x,p.z,amt);}
+const heapGeo=new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2);
+function rail(g,pts){tube(g,pts,0.022,railM);}
+function cabBox(g,x,y0,z0,z1,w,h,opt={}){// cabine com colunas, vidros grandes e teto
+ const zc=(z0+z1)/2,d=z1-z0,yt=y0+h;rbox(g,w,0.1,d,0.03,M.dark,x,y0+0.05,zc);
+ rbox(g,w+0.1,0.13,d+0.14,0.05,M.yellow,x,yt+0.06,zc);rbox(g,w*0.8,0.05,0.2,0.02,M.black,x,yt+0.0,z1+0.12);
+ const pil=(a,b)=>addBeam(g,a,b,0.07,0.07,M.black);
+ for(const sx of [w/2-0.03,-w/2+0.03])for(const z of [z0+0.04,z1-0.04])pil(V3(x+sx,y0+0.1,z),V3(x+sx,yt,z));
+ if(opt.mid)for(const sx of [w/2-0.03,-w/2+0.03])pil(V3(x+sx,y0+0.1,zc),V3(x+sx,yt,zc));
+ const gm=M.glass,mk=(pw,ph,px,py,pz,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),gm);m.position.set(px,py,pz);m.rotation.y=ry;m.renderOrder=2;g.add(m);};
+ const gh=h-0.25,gy=y0+0.15+gh/2;mk(w-0.1,gh,x,gy,z1-0.02,0);mk(w-0.1,gh,x,gy,z0+0.02,Math.PI);mk(d-0.1,gh,x+w/2-0.02,gy,zc,Math.PI/2);mk(d-0.1,gh,x-w/2+0.02,gy,zc,-Math.PI/2);
+ rbox(g,0.5,0.12,0.5,0.03,M.seat,x,y0+0.55,zc-0.1);rbox(g,0.5,0.7,0.12,0.04,M.seat,x,y0+0.95,zc-0.36);
+ for(const s of [1,-1]){const lv=addCyl(g,0.014,0.4,M.black,x+s*0.22,y0+0.6,zc+0.25);lv.rotation.x=-0.3;const kn=shade(new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),M.black));kn.position.set(x+s*0.22,y0+0.8,zc+0.31);g.add(kn);}
+ rbox(g,0.42,0.12,0.1,0.03,M.dark,x,y0+0.62,z1-0.2);
+ for(const s of [1,-1]){rbox(g,0.17,0.11,0.09,0.03,M.dark,x+s*(w/2-0.18),yt+0.1,z1+0.02);}
+ const fp=new THREE.Object3D();fp.position.set(x,y0+1.42,zc-0.05);g.add(fp);return fp;}
+
+// ===================== TRATOR DE ESTEIRA (roda motriz elevada) =====================
+const DZ={g:new THREE.Group(),lift:0.12,pitch:0,rip:0,B:{load:0,cap:3.4,r:0.28,hold:false},rigs:[],cyl:[],pts:[]};
+{const g=DZ.g;scene.add(g);g.visible=false;
+ const ctrl=[];for(const z of [-1.2,-0.6,0,0.6,1.2])ctrl.push([z,0.045]);
+ const arc=(cz,cy,r,a0,a1,n)=>{for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;ctrl.push([cz+Math.cos(a)*r,cy+Math.sin(a)*r]);}};
+ arc(1.62,0.42,0.465,-62,98,6);ctrl.push([1.0,1.0],[0.35,1.22]);arc(-0.85,1.28,0.505,35,150,5);ctrl.push([-1.42,1.12]);arc(-1.62,0.42,0.465,82,240,6);
+ for(const s of [1,-1]){const x=s*0.98,R=trackRig(g,x,ctrl,0.56);DZ.rigs.push(R);
+  profileX(g,[[-1.62,0.3],[1.55,0.3],[1.72,0.45],[1.55,0.64],[-1.62,0.64],[-1.78,0.45]],0.34,M.black,0.03,x);
+  for(const [z,y,r] of [[1.62,0.42,0.38],[-1.62,0.42,0.38]]){const w=wheelGroup(g,x,y,z);addCyl(w,r,0.2,M.steel,0,0,0,'x',28);for(const o of [0.12,-0.12])addCyl(w,r-0.04,0.06,M.dark,o,0,0,'x',24);addCyl(w,0.11,0.4,M.dark,0,0,0,'x',12);R.rolls.push([w,r]);}
+  const sp=wheelGroup(g,x,1.28,-0.85);addCyl(sp,0.38,0.12,M.dark,0,0,0,'x',26);for(let k=0;k<13;k++){const a=k*Math.PI*2/13,b=addBox(sp,0.1,0.11,0.09,M.steel,0,Math.cos(a)*0.42,Math.sin(a)*0.42);b.rotation.x=-a;}
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;addCyl(sp,0.024,0.15,M.steel,0,Math.cos(a)*0.2,Math.sin(a)*0.2,'x',6);}R.rolls.push([sp,0.42]);
+  addCyl(g,0.34,0.3,M.dark,x-s*0.25,1.28,-0.85,'x',22);addCyl(g,0.25,0.16,M.black,x-s*0.43,1.28,-0.85,'x',18);
+  for(let r=0;r<6;r++){const w=wheelGroup(g,x,0.225,-1.15+r*0.46);addCyl(w,0.1,0.38,M.steel,0,0,0,'x',14);for(const o of [0.16,-0.16])addCyl(w,0.12,0.04,M.dark,o,0,0,'x',14);R.rolls.push([w,0.1]);}
+  for(let k=0;k<4;k++)rbox(g,0.04,0.18,0.34,0.01,M.dark,x+s*0.18,0.47,-1.1+k*0.72);}
+ // chassi, capô do motor à frente, radiador com grade
+ rbox(g,1.3,0.62,3.5,0.06,M.black,0,0.85,-0.05);
+ profileX(g,[[0.05,1.05],[1.98,1.05],[2.06,1.25]].concat(bez([2.06,1.72],[2.02,2.06],[1.7,2.08],6)).concat([[0.05,2.14]]),1.22,M.yellow,0.06);
+ rbox(g,1.12,0.68,0.06,0.02,M.black,0,1.6,2.1);for(let k=0;k<7;k++)addBox(g,1.04,0.035,0.05,M.dark,0,1.33+k*0.09,2.13);
+ for(const s of [1,-1]){addBox(g,0.06,0.9,0.06,M.dark,s*0.5,1.55,2.15);
+  const sm=addBeam(g,V3(s*0.612,1.1,0.9),V3(s*0.612,2.05,0.9),0.012,0.012,M.black);sm.castShadow=false;rbox(g,0.02,0.5,0.7,0.01,M.black,s*0.615,1.55,1.45);for(let k=0;k<6;k++)addBox(g,0.03,0.03,0.66,M.dark,s*0.62,1.36+k*0.075,1.45);}
+ rbox(g,1.6,0.42,0.3,0.05,M.dark,0,0.75,2.0);addCyl(g,0.06,0.3,M.steel,0,0.75,2.18,'x',10);
+ const stackD=addCyl(g,0.065,0.62,M.dark,0.34,2.45,1.25);addCyl(g,0.085,0.1,M.black,0.34,2.17,1.25);addCyl(g,0.11,0.28,M.black,-0.3,2.28,1.15);addCyl(g,0.14,0.08,M.dark,-0.3,2.45,1.15);
+ // para-lamas (passarelas) sobre as esteiras
+ for(const s of [1,-1]){rbox(g,0.72,0.07,2.3,0.02,M.yellow,s*0.98,1.07,0.6);rbox(g,0.72,0.07,0.9,0.02,M.yellow,s*0.98,1.55,-1.85);for(let k=0;k<5;k++)addBox(g,0.62,0.012,0.05,M.dark,s*0.98,1.11,-0.3+k*0.4);
+  rail(g,[V3(s*1.3,1.1,1.65),V3(s*1.3,1.45,1.6),V3(s*1.3,1.45,-0.1)]);}
+ // cabine ROPS atrás
+ const fpD=cabBox(g,0,1.15,-1.78,-0.25,1.56,1.9,{});
+ rbox(g,1.5,0.55,0.4,0.05,M.yellow,0,1.3,-2.05);for(const s of [1,-1]){const tl=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.09),M.redLamp);tl.position.set(s*0.55,1.35,-2.26);tl.rotation.y=Math.PI;g.add(tl);}
+ // escarificador (ripper) atrás
+ const rp=new THREE.Group();rp.position.set(0,0.95,-2.15);g.add(rp);
+ addBeam(rp,V3(0,0,0),V3(0,-0.1,-0.75),1.1,0.18,M.yellowD);
+ const sh=new THREE.Group();sh.position.set(0,-0.1,-0.75);rp.add(sh);addBeam(sh,V3(0,0.25,0),V3(0,-0.95,-0.2),0.1,0.3,M.yellowD);addBeam(sh,V3(0,-0.95,-0.2),V3(0,-1.12,-0.05),0.08,0.16,M.steel);
+ DZ.rp=rp;DZ.sh=sh;for(const s of [1,-1])DZ.cyl.push(hydraulic(g,g,V3(s*0.42,1.4,-2.05),rp,V3(s*0.42,0.05,-0.55),0.07));
+ // lâmina: braços de empuxo + lâmina curva com quinas e faca de aço
+ const bp=new THREE.Group();bp.position.set(0,0.55,0.05);g.add(bp);DZ.bp=bp;
+ for(const s of [1,-1]){addBeam(bp,V3(s*1.33,0,0),V3(s*1.33,0.02,2.52),0.15,0.22,M.yellowD);addCyl(bp,0.13,0.2,M.dark,s*1.33,0,0,'x',14);}
+ const bl=new THREE.Group();bl.position.set(0,0,2.62);bp.add(bl);DZ.bl=bl;
+ const front=bez([0.34,-0.45],[-0.1,0.15],[0.22,0.98],12),back=front.map(p=>[p[0]-0.09,p[1]]).reverse();
+ profileX(bl,front.concat(back),3.5,M.yellow,0.02);
+ addBeam(bl,V3(-1.74,-0.43,0.33),V3(1.74,-0.43,0.33),0.05,0.12,M.steel);
+ for(const s of [1,-1]){profileX(bl,[[0.42,-0.47],[0.1,-0.47],[-0.05,0.3],[0.18,1.0],[0.3,0.95],[0.12,0.3]],0.06,M.yellowD,0.01,s*1.76);}
+ for(const x of [-1.3,-0.5,0.5,1.3])addBeam(bl,V3(x,-0.35,0.08),V3(x,0.85,0.05),0.07,0.14,M.yellowD);
+ addBeam(bl,V3(-1.7,0.98,0.19),V3(1.7,0.98,0.19),0.05,0.1,M.yellowD);
+ DZ.heap=shade(new THREE.Mesh(heapGeo,M.dirt));DZ.heap.position.set(0,-0.45,0.55);DZ.heap.visible=false;bl.add(DZ.heap);
+ for(const s of [1,-1]){DZ.cyl.push(hydraulic(g,g,V3(s*0.66,1.9,1.95),bl,V3(s*0.66,0.55,0.0),0.085));DZ.cyl.push(hydraulic(g,bp,V3(s*1.2,0.12,1.55),bl,V3(s*1.2,0.78,-0.05),0.06));}
+ for(let i=0;i<=12;i++)DZ.pts.push(V3(-1.72+i*3.44/12,-0.45,0.34));
+ DZ.fp=fpD;DZ.stack=stackD;
+ DZ.tp=[];for(const p of [V3(-1.75,-0.4,0.3),V3(1.75,-0.4,0.3),V3(-1.75,0.95,0.2),V3(1.75,0.95,0.2),V3(0,0.95,0.2),V3(0,-0.4,0.34),V3(-0.9,0.3,0.1),V3(0.9,0.3,0.1)])DZ.tp.push([bl,p]);
+ for(const p of [V3(1.3,0.5,1.8),V3(-1.3,0.5,1.8),V3(1.3,0.5,-1.85),V3(-1.3,0.5,-1.85),V3(0.6,2.1,2.05),V3(-0.6,2.1,2.05),V3(0.8,3.0,-0.3),V3(-0.8,3.0,-0.3),V3(0.8,3.0,-1.78),V3(-0.8,3.0,-1.78),V3(0.7,1.4,-2.3),V3(-0.7,1.4,-2.3),V3(1.3,1.6,-0.9),V3(-1.3,1.6,-0.9)])DZ.tp.push([g,p]);
+ DZ.tp.push([sh,V3(0,-1.1,-0.05)]);
+ g.traverse(o=>o.layers.enable(1));}
+function dzSet(){DZ.bp.rotation.x=-DZ.lift;DZ.bl.rotation.x=DZ.pitch+DZ.lift;DZ.rp.rotation.x=DZ.rip;DZ.g.updateMatrixWorld(true);}
+{const k=[DZ.lift,DZ.pitch,DZ.rip];fitCyl(DZ.cyl.filter((c,i)=>i<2),v=>{DZ.rip=v;dzSet();},0,0.9);fitCyl(DZ.cyl.filter((c,i)=>i>=2&&i%2===0),v=>{DZ.lift=v;dzSet();},-0.2,0.36);
+ fitCyl(DZ.cyl.filter((c,i)=>i>=2&&i%2===1),v=>{DZ.pitch=v;dzSet();},-0.25,0.3);[DZ.lift,DZ.pitch,DZ.rip]=k;dzSet();}
+
+// ===================== MOTONIVELADORA (patrola) =====================
+const GR={g:new THREE.Group(),h:0.15,ang:0.45,shift:0,B:{load:0,cap:0.9,r:0.26,windrow:1,hold:false},wheels:[],front:[],cyl:[],pts:[]};
+{const g=GR.g;scene.add(g);g.visible=false;
+ // tandem traseiro (4 rodas) e caixas do tandem
+ for(const s of [1,-1]){for(const z of [-2.35,-3.85]){const t=bigTire(g,s*1.08,0.66,z,0.66,0.46,M.yellowD);GR.wheels.push(t);}
+  profileX(g,[[-1.95,0.45],[-4.25,0.45],[-4.4,0.7],[-4.25,0.95],[-1.95,0.95],[-1.8,0.7]],0.24,M.yellowD,0.04,s*0.74);}
+ // chassi traseiro e motor
+ rbox(g,1.2,0.5,3.0,0.05,M.black,0,1.05,-3.1);
+ profileX(g,[[-1.75,1.1],[-4.55,1.1],[-4.62,1.3],[-4.55,1.98],[-2.0,2.12],[-1.75,2.0]],1.5,M.yellow,0.06);
+ for(const s of [1,-1]){rbox(g,0.02,0.5,1.3,0.01,M.black,s*0.76,1.6,-3.6);for(let k=0;k<6;k++)addBox(g,0.03,0.03,1.25,M.dark,s*0.765,1.42+k*0.075,-3.6);
+  const sm=addBeam(g,V3(s*0.758,1.15,-2.6),V3(s*0.758,2.05,-2.6),0.012,0.012,M.black);sm.castShadow=false;}
+ rbox(g,1.6,0.4,0.25,0.04,M.dark,0,0.95,-4.7);for(const s of [1,-1]){const tl=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.09),M.redLamp);tl.position.set(s*0.6,1.05,-4.835);tl.rotation.y=Math.PI;g.add(tl);}
+ const stackG=addCyl(g,0.06,0.55,M.dark,0.45,2.38,-3.3);addCyl(g,0.11,0.26,M.black,-0.4,2.25,-3.0);
+ for(const s of [1,-1])rbox(g,0.52,0.05,1.2,0.02,M.yellow,s*1.08,1.42,-3.1);
+ // cabine
+ const fpG=cabBox(g,0,1.2,-1.95,-0.35,1.6,1.95,{mid:true});
+ // pescoço (viga em arco) até o eixo dianteiro
+ const neck=bez([0,1.5],[1.6,2.05],[4.25,1.15],14);for(let i=0;i<neck.length-1;i++)addBeam(g,V3(0,neck[i][1],neck[i][0]),V3(0,neck[i+1][1],neck[i+1][0]),0.42,0.5,M.yellow);
+ rbox(g,0.9,0.5,0.6,0.06,M.yellow,0,1.35,-0.2);
+ addBeam(g,V3(-1.0,0.66,4.3),V3(1.0,0.66,4.3),0.2,0.24,M.black);addBox(g,0.3,0.5,0.3,M.yellowD,0,0.95,4.3);
+ for(const s of [1,-1]){const t=bigTire(g,s*1.12,0.62,4.3,0.62,0.4,M.yellowD);GR.front.push(t);}
+ rbox(g,1.4,0.32,0.18,0.04,M.dark,0,1.0,4.75);for(const s of [1,-1]){rbox(g,0.2,0.12,0.08,0.03,M.dark,s*0.45,1.32,4.8);const l=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.08),M.lampOff);l.position.set(s*0.45,1.32,4.845);g.add(l);}
+ // barra de tração, círculo e lâmina
+ const ci=new THREE.Group();ci.position.set(0,0.62,1.2);g.add(ci);GR.ci=ci;
+ addCyl(ci,0.78,0.08,M.dark,0,0,0,null,36);for(let k=0;k<24;k++){const a=k/24*Math.PI*2;addBox(ci,0.06,0.07,0.06,M.steel,Math.cos(a)*0.8,0,Math.sin(a)*0.8);}
+ for(const s of [1,-1])addBeam(g,V3(s*0.3,1.25,3.95),V3(s*0.7,0.7,1.2),0.12,0.14,M.yellowD);
+ const bg=new THREE.Group();ci.add(bg);GR.bg=bg;
+ const front=bez([0.18,-0.55],[-0.12,-0.2],[0.06,0.18],10),back=front.map(p=>[p[0]-0.06,p[1]]).reverse();
+ profileX(bg,front.concat(back),3.7,M.yellow,0.015);addBeam(bg,V3(-1.84,-0.54,0.19),V3(1.84,-0.54,0.19),0.04,0.1,M.steel);
+ for(const s of [1,-1]){addBeam(bg,V3(s*0.55,0,-0.05),V3(s*0.55,-0.35,0.0),0.08,0.1,M.yellowD);profileX(bg,[[0.22,-0.56],[0.0,-0.56],[-0.04,0.17],[0.08,0.2]],0.04,M.yellowD,0.01,s*1.86);}
+ for(const x of [-1.2,-0.4,0.4,1.2])addBeam(bg,V3(x,-0.45,0.04),V3(x,0.12,-0.02),0.06,0.08,M.yellowD);
+ GR.heap=shade(new THREE.Mesh(heapGeo,M.dirt));GR.heap.position.set(0,-0.55,0.4);GR.heap.visible=false;bg.add(GR.heap);
+ for(const s of [1,-1])GR.cyl.push(hydraulic(g,g,V3(s*0.42,1.75,1.55),ci,V3(s*0.75,0.05,0.1),0.07));
+ for(let i=0;i<=12;i++)GR.pts.push(V3(-1.82+i*3.64/12,-0.55,0.2));
+ GR.fp=fpG;GR.stack=stackG;
+ GR.tp=[];for(const p of [V3(-1.85,-0.5,0.2),V3(1.85,-0.5,0.2),V3(0,-0.5,0.2),V3(-1.85,0.15,0.1),V3(1.85,0.15,0.1)])GR.tp.push([bg,p]);
+ for(const p of [V3(1.4,0.7,4.3),V3(-1.4,0.7,4.3),V3(0,1.2,4.85),V3(0,1.9,2.6),V3(1.35,0.8,-2.35),V3(-1.35,0.8,-2.35),V3(1.35,0.8,-3.85),V3(-1.35,0.8,-3.85),V3(0.8,3.1,-0.35),V3(-0.8,3.1,-0.35),V3(0.8,3.1,-1.95),V3(-0.8,3.1,-1.95),V3(0.8,1.3,-4.75),V3(-0.8,1.3,-4.75),V3(0.75,2.0,-3.5),V3(-0.75,2.0,-3.5)])GR.tp.push([g,p]);
+ g.traverse(o=>o.layers.enable(1));}
+function grSet(){GR.ci.rotation.y=GR.ang;GR.ci.position.y=0.62+GR.h;GR.bg.position.x=GR.shift;for(const t of GR.front)t.pivot.rotation.y=MV.steer;GR.g.updateMatrixWorld(true);}
+{fitCyl(GR.cyl,v=>{GR.h=v;grSet();},-0.35,0.55);GR.h=0.15;grSet();}
+
+// ===================== RETROESCAVADEIRA =====================
+const RT={g:new THREE.Group(),back:false,stab:0,la:-0.05,lb:0.25,sw:0,bb:1.05,bs:-0.55,bk:-1.1,L:{load:0,cap:1.0,r:0.26,hold:true},bload:0,bcap:0.22,wheels:[],front:[],cyl:[],lpts:[]};
+{const g=RT.g;scene.add(g);g.visible=false;
+ for(const s of [1,-1]){RT.wheels.push(bigTire(g,s*1.0,0.78,-0.95,0.78,0.5,M.yellowD));const t=bigTire(g,s*0.98,0.52,1.45,0.52,0.36,M.yellowD);RT.front.push(t);}
+ rbox(g,1.0,0.5,4.1,0.05,M.black,0,0.72,0.05);
+ // capô dianteiro e grade
+ profileX(g,[[0.55,0.85],[2.3,0.85],[2.38,1.05],[2.3,1.55],[0.55,1.75]],0.98,M.yellow,0.06);
+ rbox(g,0.82,0.5,0.05,0.02,M.black,0,1.22,2.38);for(let k=0;k<5;k++)addBox(g,0.76,0.03,0.04,M.dark,0,1.03+k*0.09,2.4);
+ for(const s of [1,-1]){rbox(g,0.2,0.13,0.08,0.03,M.dark,s*0.36,1.62,2.34);const l=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.09),M.lampOff);l.position.set(s*0.36,1.62,2.385);g.add(l);}
+ const stackR=addCyl(g,0.05,0.55,M.dark,0.3,2.0,1.4);
+ // para-lamas das rodas traseiras e dianteiras
+ for(const s of [1,-1]){for(let k=0;k<9;k++){const a=Math.PI*(0.15+k*0.7/8);addBox(g,0.56,0.04,0.32,M.yellow,s*1.0,0.78+Math.sin(a)*0.92,-0.95+Math.cos(a)*0.92).rotation.x=-a+Math.PI/2;}
+  rbox(g,0.42,0.04,0.7,0.02,M.yellow,s*0.98,1.12,1.45);}
+ // cabine entre os eixos
+ const fpF=cabBox(g,0,1.0,-1.55,0.45,1.5,1.95,{mid:false});
+ const fpB=new THREE.Object3D();fpB.position.set(0,2.42,-1.12);fpB.rotation.y=Math.PI;g.add(fpB);
+ // pá carregadeira
+ const la=new THREE.Group();la.position.set(0,1.78,0.55);g.add(la);RT.lag=la;
+ for(const s of [1,-1]){const arm=bez([0,0],[1.4,-0.1],[2.55,-1.25],10);for(let i=0;i<arm.length-1;i++)addBeam(la,V3(s*0.98,arm[i][1],arm[i][0]),V3(s*0.98,arm[i+1][1],arm[i+1][0]),0.12,0.24,M.yellow);addCyl(la,0.1,0.18,M.dark,s*0.98,0,0,'x',12);}
+ addBeam(la,V3(-0.98,-0.4,1.6),V3(0.98,-0.4,1.6),0.14,0.14,M.yellowD);
+ const lbk=new THREE.Group();lbk.position.set(0,-1.25,2.6);la.add(lbk);RT.lbk=lbk;
+ {const sh=bez([0.5,-0.32],[-0.38,-0.36],[-0.18,0.5],10);profileX(lbk,sh.concat(sh.map(p=>[p[0]-0.06,p[1]+0.02]).reverse()),2.3,M.yellow,0.015);
+  for(const s of [1,-1])profileX(lbk,[[0.52,-0.34],[-0.36,-0.34],[-0.2,0.5],[0.0,0.45]],0.05,M.yellowD,0.01,s*1.15);
+  addBeam(lbk,V3(-1.14,-0.33,0.52),V3(1.14,-0.33,0.52),0.04,0.1,M.steel);}
+ RT.lheap=shade(new THREE.Mesh(heapGeo,M.dirt));RT.lheap.position.set(0,-0.3,0.05);RT.lheap.visible=false;lbk.add(RT.lheap);
+ for(const s of [1,-1])RT.cyl.push(hydraulic(g,g,V3(s*0.75,0.9,0.95),la,V3(s*0.98,-0.25,1.25),0.07));
+ for(let i=0;i<=9;i++)RT.lpts.push(V3(-1.1+i*2.2/9,-0.33,0.52));
+ // retro: pórtico de giro, lança curva, braço e concha
+ rbox(g,1.7,0.4,0.35,0.05,M.yellowD,0,1.0,-2.05);
+ const sw=new THREE.Group();sw.position.set(0,1.05,-2.45);g.add(sw);RT.swg=sw;
+ addCyl(sw,0.16,0.7,M.dark,0,0,0,null,16);rbox(sw,0.5,0.5,0.4,0.05,M.yellow,0,0.15,-0.15);
+ const bm=new THREE.Group();bm.position.set(0,0.2,-0.25);sw.add(bm);RT.bmg=bm;
+ {const pts=bez([0,0],[1.05,0.9],[2.7,0.15],12);for(let i=0;i<pts.length-1;i++)addBeam(bm,V3(0,pts[i][1],-pts[i][0]),V3(0,pts[i+1][1],-pts[i+1][0]),0.22,0.32,M.yellow);}
+ const sk=new THREE.Group();sk.position.set(0,0.15,-2.7);bm.add(sk);RT.skg=sk;
+ addBeam(sk,V3(0,0.35,0.1),V3(0,-1.95,-0.15),0.16,0.24,M.yellow);
+ const bk=new THREE.Group();bk.position.set(0,-2.0,-0.15);sk.add(bk);RT.bkg=bk;
+ {const sh=bez([-0.05,0.05],[0.05,-0.6],[-0.42,-0.55],10);profileX(bk,sh.concat(sh.map(p=>[p[0]+0.05,p[1]*0.9]).reverse()),0.62,M.yellowD,0.012);
+  for(let k=0;k<4;k++){const t=addBox(bk,0.05,0.04,0.17,M.steel,-0.23+k*0.155,-0.53,-0.47);t.rotation.x=0.3;}}
+ RT.bheap=shade(new THREE.Mesh(heapGeo,M.dirt));RT.bheap.position.set(0,-0.3,-0.2);RT.bheap.visible=false;bk.add(RT.bheap);
+ RT.cyl.push(hydraulic(sw,sw,V3(0,0.45,0.05),bm,V3(0,0.75,-1.0),0.07));
+ RT.cyl.push(hydraulic(bm,bm,V3(0,0.75,-1.4),sk,V3(0,0.35,0.12),0.065));
+ RT.cyl.push(hydraulic(sk,sk,V3(0,0.05,0.12),bk,V3(0,0.1,0.05),0.055));
+ // sapatas estabilizadoras
+ RT.legs=[];for(const s of [1,-1]){const lg=new THREE.Group();lg.position.set(s*0.85,1.05,-2.1);g.add(lg);addBeam(lg,V3(0,0,0),V3(s*0.55,-0.9,0),0.14,0.18,M.yellow);rbox(lg,0.42,0.06,0.42,0.02,M.dark,s*0.6,-0.98,0);RT.legs.push([lg,s]);}
+ RT.fpF=fpF;RT.fpB=fpB;RT.stack=stackR;
+ RT.tp=[];for(const p of [V3(-1.15,-0.33,0.52),V3(1.15,-0.33,0.52),V3(0,-0.33,0.52),V3(-1.15,0.5,-0.18),V3(1.15,0.5,-0.18)])RT.tp.push([lbk,p]);
+ for(const p of [V3(0,-0.55,-0.45),V3(-0.3,-0.4,-0.4),V3(0.3,-0.4,-0.4),V3(0,0,0.05)])RT.tp.push([bk,p]);
+ for(const p of [V3(0,-1.0,-0.1),V3(0,0.3,0.1)])RT.tp.push([sk,p]);RT.tp.push([bm,V3(0,0.6,-1.3)],[bm,V3(0,0.2,-2.6)]);
+ for(const p of [V3(1.3,0.8,-0.95),V3(-1.3,0.8,-0.95),V3(1.2,0.6,1.45),V3(-1.2,0.6,1.45),V3(0.5,1.5,2.4),V3(-0.5,1.5,2.4),V3(0.75,3.0,0.45),V3(-0.75,3.0,0.45),V3(0.75,3.0,-1.55),V3(-0.75,3.0,-1.55)])RT.tp.push([g,p]);
+ g.traverse(o=>o.layers.enable(1));}
+function rtSet(){RT.lag.rotation.x=-RT.la;RT.lbk.rotation.x=RT.lb+RT.la;RT.swg.rotation.y=RT.sw;RT.bmg.rotation.x=RT.bb;RT.skg.rotation.x=RT.bs;RT.bkg.rotation.x=RT.bk;
+ for(const [lg,s] of RT.legs)lg.rotation.z=s*(1-RT.stab)*1.1;for(const t of RT.front)t.pivot.rotation.y=MV.steer;RT.g.updateMatrixWorld(true);}
+{const k=[RT.la,RT.bb,RT.bs,RT.bk];fitCyl([RT.cyl[0],RT.cyl[1]],v=>{RT.la=v;rtSet();},-0.12,1.0);fitCyl([RT.cyl[2]],v=>{RT.bb=v;rtSet();},-0.2,1.15);fitCyl([RT.cyl[3]],v=>{RT.bs=v;rtSet();},-1.25,0.75);
+ fitCyl([RT.cyl[4]],v=>{RT.bk=v;rtSet();},-2.0,0.6);[RT.la,RT.bb,RT.bs,RT.bk]=k;rtSet();}
+const RT_TIP=V3(0,-0.55,-0.45);
+
+// ===================== lógica comum das máquinas novas =====================
+const MDEF={
+ trator:{o:DZ,Lf:1.7,Lb:1.7,W:1.0,vmax:2.3,skid:true,turn:0.62,marks:[[0.98,0,0.56,3.4,1],[-0.98,0,0.56,3.4,1]],S:1.2,F:'drive',stab:0.62},
+ patrol:{o:GR,Lf:4.3,Lb:3.1,W:1.08,vmax:4.2,wb:6.65,steerMax:0.62,marks:[[1.12,4.3,0.4,0.5],[-1.12,4.3,0.4,0.5],[1.08,-2.35,0.46,0.5],[-1.08,-2.35,0.46,0.5],[1.08,-3.85,0.46,0.5],[-1.08,-3.85,0.46,0.5]],S:1.0,stab:0.55},
+ retro:{o:RT,Lf:1.45,Lb:1.0,W:1.0,vmax:3.4,wb:2.4,steerMax:0.6,marks:[[1.0,-0.95,0.5,0.5],[-1.0,-0.95,0.5,0.5],[0.98,1.45,0.36,0.5],[-0.98,1.45,0.36,0.5]],S:0.8,stab:0.5}};
+function machActive(){return MACH!=='escavadeira'?MDEF[MACH]:null;}
+function applyMach(key,quiet){MACH=key;try{localStorage.setItem('escav_mach',key);}catch(_){}
+ exc.visible=key==='escavadeira';DZ.g.visible=key==='trator';GR.g.visible=key==='patrol';RT.g.visible=key==='retro';
+ MSZ=key==='escavadeira'?SZ:MDEF[key].S;
+ document.querySelectorAll('#machChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===key));
+ const mr=$('modelRow');if(mr)mr.style.display=key==='escavadeira'?'':'none';
+ const lb=$('lblLoad');if(lb)lb.textContent=key==='trator'||key==='patrol'?'Lâmina':key==='retro'?'Concha / pá':'Concha';
+ camInit=false;if(!quiet){const m=MACHS.find(x=>x.key===key);toast(m.name+': '+m.desc,4200);}
+ machReset(mission&&mission.start);}
+function machReset(sp){const s=sp||{x:0,z:0,yaw:0};Object.assign(MV,{x:s.x,z:s.z,yaw:s.yaw,v:0,w:0,steer:0});
+ DZ.lift=0.12;DZ.pitch=0;DZ.rip=0;DZ.B.load=0;GR.h=0.15;GR.ang=0.45;GR.shift=0;GR.B.load=0;
+ Object.assign(RT,{back:false,stab:0,la:-0.05,lb:0.25,sw:0,bb:1.05,bs:-0.55,bk:-1.1,bload:0});RT.L.load=0;
+ const D=machActive();if(D){groundPose(D.o.g,D.Lf,D.Lb,D.W);dzSet();grSet();rtSet();}
+ for(const R of DZ.rigs){R.travel=0;R.last=1e9;updRig(R);}}
+function machPts(){return machActive().o.tp;}
+// andar: esteira gira no lugar, pneus esterçam; ladeira e atrito limitam
+function machDrive(dt,I,D,res){const vt=I.drive*D.vmax*(1-res*0.85),g=9.81*Math.sin(MV.pitch);
+ const cmd=clamp((vt-MV.v)/0.4,-2.6,1.2),req=cmd-g,trac=(D.skid?0.7:0.55)*9.81*Math.cos(MV.pitch);
+ const acc=Math.abs(req)<=trac?cmd:g+Math.sign(req)*trac;MV.v+=acc*dt;if(Math.abs(MV.v)<0.01&&Math.abs(vt)<0.01)MV.v=0;
+ if(D.skid){MV.w+=clamp(I.turn*D.turn-MV.w,-1.6*dt,1.6*dt);MV.yaw+=MV.w*dt;}
+ else{MV.steer+=clamp(I.turn*D.steerMax-MV.steer,-1.1*dt,1.1*dt);MV.w=MV.v*Math.tan(MV.steer)/D.wb;MV.yaw+=MV.w*dt;}
+ const sp=MV.v*dt;return [MV.x+Math.sin(MV.yaw)*sp,MV.z+Math.cos(MV.yaw)*sp];}
+let retroWarn=0;
+function machStep(dt,I){const D=machActive(),O=D.o;let dirt=0,arm=0;
+ const px=MV.x,pz=MV.z,pyaw=MV.yaw,pv=MV.v;let res=0;
+ // ---- comandos dos implementos (curso limitado e amortecido no fim)
+ const j0=MACH==='trator'?[DZ.lift,DZ.pitch,DZ.rip]:MACH==='patrol'?[GR.h,GR.ang,GR.shift]:[RT.la,RT.lb,RT.sw,RT.bb,RT.bs,RT.bk,RT.stab];
+ const snapA=truckSnap(O.tp);
+ const edge=MACH==='trator'?[DZ.bl,DZ.pts]:MACH==='patrol'?[GR.bg,GR.pts]:(!RT.back?[RT.lbk,RT.lpts]:null);
+ const edgeDepth=()=>{let d=-9;for(const p of edge[1]){_mq.copy(p);edge[0].localToWorld(_mq);d=Math.max(d,getH(_mq.x,_mq.z)-_mq.y);}return d;};
+ const ed0=edge?edgeDepth():0;
+ let tpen0=-9;if(MACH==='retro'&&RT.back){_mq.copy(RT_TIP);RT.bkg.localToWorld(_mq);tpen0=getH(_mq.x,_mq.z)-_mq.y;}
+ if(MACH==='trator'){DZ.lift=clamp(DZ.lift+cush(I.boom,DZ.lift,-0.2,0.36)*0.3*dt,-0.2,0.36);DZ.pitch=clamp(DZ.pitch+cush(I.bucket,DZ.pitch,-0.25,0.3)*0.35*dt,-0.25,0.3);DZ.rip=clamp(DZ.rip+cush(-I.stick,DZ.rip,0,0.9)*0.5*dt,0,0.9);dzSet();
+  arm=Math.abs(I.boom)+Math.abs(I.bucket)*0.5+Math.abs(I.stick)*0.5;}
+ else if(MACH==='patrol'){GR.h=clamp(GR.h+cush(I.boom,GR.h,-0.35,0.55)*0.28*dt,-0.35,0.55);GR.ang=clamp(GR.ang+cush(I.swing,GR.ang,-0.95,0.95)*0.35*dt,-0.95,0.95);GR.shift=clamp(GR.shift-I.bucket*0.4*dt,-0.75,0.75);GR.B.windrow=GR.ang>=0?1:-1;grSet();
+  arm=Math.abs(I.boom)+Math.abs(I.swing)*0.6+Math.abs(I.bucket)*0.4;}
+ else{RT.stab=clamp(RT.stab+(RT.back?1:-1)*dt*1.2,0,1);
+  if(RT.back){RT.sw=clamp(RT.sw+cush(I.swing,RT.sw,-1.4,1.4)*0.55*dt,-1.4,1.4);RT.bb=clamp(RT.bb+cush(I.boom,RT.bb,-0.2,1.15)*0.5*dt,-0.2,1.15);
+   RT.bs=clamp(RT.bs+cush(-I.stick,RT.bs,-1.25,0.75)*0.65*dt,-1.25,0.75);RT.bk=clamp(RT.bk+cush(-I.bucket,RT.bk,-2.0,0.6)*1.0*dt,-2.0,0.6);
+   RT.la=Math.max(-0.12,RT.la-0.4*dt);arm=Math.abs(I.swing)+Math.abs(I.boom)+Math.abs(I.stick)+Math.abs(I.bucket);}
+  else{RT.la=clamp(RT.la+cush(I.boom,RT.la,-0.12,1.0)*0.45*dt,-0.12,1.0);RT.lb=clamp(RT.lb+cush(I.bucket,RT.lb,-0.95,0.75)*0.9*dt,-0.95,0.75);arm=Math.abs(I.boom)+Math.abs(I.bucket);}
+  rtSet();}
+ // implemento não atravessa o chão parado (só corta andando ou cavando)
+ const stopped=Math.abs(MV.v)<0.12;
+ if(edge&&stopped){const d=edgeDepth();
+  if(d>0.12&&d>ed0+1e-4){if(MACH==='trator')[DZ.lift,DZ.pitch,DZ.rip]=j0;else if(MACH==='patrol')[GR.h,GR.ang,GR.shift]=j0;else{RT.la=j0[0];RT.lb=j0[1];}dzSet();grSet();rtSet();}}
+ // ---- retro: braço cava de verdade (só entra na terra puxando o braço ou fechando a concha)
+ if(MACH==='retro'&&RT.back){_mq.copy(RT_TIP);RT.bkg.localToWorld(_mq);const h=getH(_mq.x,_mq.z),pen=h-_mq.y;
+  const cutting=RT.bload<RT.bcap-1e-4&&(I.stick>0.05||I.bucket>0.05);
+  if(pen>0.02){if(cutting){const got=dig(_mq,RT.bcap-RT.bload,0.42);if(got>0){RT.bload+=got;dirt=Math.min(1,got*40);rumble(0.12,0.35,70);if(rnd()<0.5)spawn(_mq.x,h+0.05,_mq.z,(rnd()-.5),1.2,(rnd()-.5));}}
+   else if(pen>0.06&&pen>tpen0+1e-4){RT.sw=j0[2];RT.bb=j0[3];RT.bs=j0[4];RT.bk=j0[5];rtSet();rumble(0.4,0.2,90);if(RT.bload>=RT.bcap-1e-3&&clock-retroWarn>3){retroWarn=clock;toast('Concha da retro cheia: levante e despeje (abra a concha)');}}}
+  // despejar: concha aberta
+  if(RT.bk>-0.35&&RT.bload>0){const amt=Math.min(RT.bload,0.5*dt*(1+(RT.bk+0.35)*2));RT.bload-=amt;_mq.set(0,-0.4,-0.25);RT.bkg.localToWorld(_mq);dumpAt(_mq,amt);dirt=Math.max(dirt,0.6);
+   if(rnd()<0.7)spawn(_mq.x+(rnd()-.5)*0.4,_mq.y,_mq.z+(rnd()-.5)*0.4,(rnd()-.5)*0.5,-0.5,(rnd()-.5)*0.5);}}
+ // ---- andar
+ let nx=MV.x,nz=MV.z;
+ if(MACH==='retro'&&RT.back){MV.v*=Math.max(0,1-dt*6);MV.w=0;if(Math.abs(I.drive)>0.3&&clock-retroWarn>3){retroWarn=clock;toast('Na retro a máquina fica apoiada nas sapatas. Aperte ✕ / P para voltar à pá e andar.');}}
+ else{res=O.res||0;[nx,nz]=machDrive(dt,I,D,res);}
+ const ahead=getH(nx+Math.sin(MV.yaw)*D.Lf*Math.sign(MV.v||1),nz+Math.cos(MV.yaw)*D.Lf*Math.sign(MV.v||1));
+ if(Math.abs(nx)<HALF-3&&Math.abs(nz)<HALF-3&&ahead-MV.y<1.5){MV.x=nx;MV.z=nz;}else{MV.v=0;}
+ groundPose(O.g,D.Lf,D.Lb,D.W);
+ // ---- lâmina / pá no terreno
+ const moving=MV.v>0.05;
+ if(MACH==='trator'){const r=bladeSoil(DZ.B,DZ.bl,DZ.pts,moving,dt);DZ.res=clamp(r.maxD/0.75,0,1)*0.75+DZ.B.load/DZ.B.cap*0.18;dirt=Math.max(dirt,Math.min(1,r.cutV*12));
+  if(r.maxD>0.85&&moving){MV.v=Math.min(MV.v,0.15);if(clock-retroWarn>3){retroWarn=clock;toast('Corte fundo demais: suba um pouco a lâmina');}}
+  if(DZ.rip>0.45&&moving){_mq.set(0,-1.1,-0.05);DZ.sh.localToWorld(_mq);const h=getH(_mq.x,_mq.z);if(_mq.y<h){DZ.res+=0.15;const v=cutTo(_mq.x,_mq.z,_mq.y+0.25,0.22);if(v>0)deposit(_mq.x,_mq.z,v);}}}
+ else if(MACH==='patrol'){const r=bladeSoil(GR.B,GR.bg,GR.pts,moving,dt);GR.res=clamp(r.maxD/0.4,0,1)*0.7+GR.B.load/GR.B.cap*0.2;dirt=Math.max(dirt,Math.min(1,r.cutV*15));
+  if(r.maxD>0.45&&moving){MV.v=Math.min(MV.v,0.3);if(clock-retroWarn>3){retroWarn=clock;toast('A patrola não corta barranco: suba a lâmina (use o trator para o corte grosso)');}}}
+ else if(!RT.back){const L=RT.L;L.hold=RT.lb>-0.2;const lowered=RT.la<0.12;
+  if(lowered){const before=L.load;const r=bladeSoil(L,RT.lbk,RT.lpts,moving&&L.load<L.cap,dt);RT.res=clamp(r.maxD/0.5,0,1)*0.7;if(L.load>L.cap)L.load=L.cap;dirt=Math.max(dirt,Math.min(1,(L.load-before)*15));}else RT.res=0;
+  if(RT.lb<-0.35&&L.load>0){const amt=Math.min(L.load,1.0*dt*(1+(-RT.lb-0.35)*2));L.load-=amt;_mq.set(0,-0.1,0.6);RT.lbk.localToWorld(_mq);dumpAt(_mq,amt);dirt=Math.max(dirt,0.6);
+   if(rnd()<0.8)spawn(_mq.x+(rnd()-.5)*1.6,_mq.y,_mq.z+(rnd()-.5)*0.3,(rnd()-.5)*0.5,-0.4,(rnd()-.5)*0.5);}}
+ // ---- contato com o caminhão (varredura: não atravessa chapa nenhuma)
+ {const R=truckHit(snapA,O.tp);if(R.hit){MV.x=px;MV.z=pz;MV.yaw=pyaw;
+   if(MACH==='trator')[DZ.lift,DZ.pitch,DZ.rip]=j0;else if(MACH==='patrol')[GR.h,GR.ang,GR.shift]=j0;else [RT.la,RT.lb,RT.sw,RT.bb,RT.bs,RT.bk,RT.stab]=j0;
+   groundPose(O.g,D.Lf,D.Lb,D.W);dzSet();grSet();rtSet();const kind=Math.abs(MV.v)>0.1?'drive':'arm';
+   truckImpact(R,R.dv.length()/dt,R.dv,Math.max(Math.abs(I.drive),Math.abs(I.boom),Math.abs(I.stick),Math.abs(I.swing),Math.abs(I.bucket)),kind);MV.v*=0.1;MV.w*=0.2;truck.stall=clock;}}
+ // ---- esteiras do trator, rodas
+ if(MACH==='trator'){const w=MV.w*0.98;DZ.rigs[0].travel+=(MV.v-w)*dt;DZ.rigs[1].travel+=(MV.v+w)*dt;for(const R of DZ.rigs)updRig(R);}
+ else{for(const t of (MACH==='patrol'?GR.wheels.concat(GR.front):RT.wheels.concat(RT.front)))t.g.rotation.x+=MV.v*dt/t.r;}
+ // ---- carga visível na lâmina / conchas
+ const vis=(m,v,c,s)=>{m.visible=v>0.01;if(m.visible){const f=Math.cbrt(v/c);m.scale.set(s[0]*f,s[1]*f,s[2]*f);}};
+ vis(DZ.heap,DZ.B.load,DZ.B.cap,[1.5,0.95,0.7]);vis(GR.heap,GR.B.load,GR.B.cap,[1.6,0.35,0.35]);vis(RT.lheap,RT.L.load,RT.L.cap,[1.0,0.5,0.4]);vis(RT.bheap,RT.bload,RT.bcap,[0.28,0.25,0.25]);
+ // pose para câmera, sombra e desfoque
+ Object.assign(POSE,{x:MV.x,y:MV.y,z:MV.z,yaw:MV.yaw+(MACH==='retro'&&RT.back?Math.PI+RT.sw:0),S:D.S,fp:MACH==='retro'?(RT.back?RT.fpB:RT.fpF):O.fp,blur:O.g,stack:O.stack,L:MACH==='patrol'?9.5:5.5,W:2.8});
+ return {dirt,arm:clamp(arm/1.4,0,1),drv:clamp(Math.abs(MV.v)/D.vmax+Math.abs(MV.w)*0.6,0,1)};}
+function stampMach(dt){const D=machActive();if(Math.abs(MV.v)<0.03&&Math.abs(MV.w)<0.03)return;const lx=Math.cos(MV.yaw),lz=-Math.sin(MV.yaw),fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw);
+ for(const t of D.marks){const cx=MV.x+lx*t[0]+fx*t[1],cz=MV.z+lz*t[0]+fz*t[1];if(Math.abs(cx)>TRK_H-3||Math.abs(cz)>TRK_H-3)continue;
+  tctx.setTransform(lx*PXM,lz*PXM,fx*PXM,fz*PXM,(cx+TRK_H)*PXM,(cz+TRK_H)*PXM);tctx.globalCompositeOperation='lighten';
+  tctx.fillStyle='rgb(130,130,130)';tctx.fillRect(-t[2]/2,-t[3]/2,t[2],t[3]);
+  if(t[4]){tctx.fillStyle='rgb(255,255,255)';const ph=((DZ.rigs[0].travel%0.25)+0.25)%0.25;for(let v=-t[3]/2+0.25-ph;v<t[3]/2;v+=0.25)tctx.fillRect(-t[2]/2,v,t[2],0.075);}
+  else{tctx.fillStyle='rgb(200,200,200)';for(let v=-t[3]/2;v<t[3]/2;v+=0.16)tctx.fillRect(-t[2]/2,v,t[2],0.06);}
+  if(rnd()<Math.abs(MV.v)*0.5*partMul)puff(cx+(rnd()-.5)*0.5,getH(cx,cz)+0.25,cz+(rnd()-.5)*0.5,(rnd()-.5)*0.6,0.35+rnd()*0.4,(rnd()-.5)*0.6,2.6,0.6,3.2,0.38,DUSTC);}
+ tctx.setTransform(1,0,0,1,0,0);trkDirty=true;}
+function machUpdate(dt){clock+=dt;simDt=dt;const I=readInput();const r=machStep(dt,I);
+ flushTerrain();updTruck(dt);stampTires();stampMach(dt);
+ if(trkDirty&&(++trkFrame%2===0)){trkTex.needsUpdate=true;trkDirty=false;}
+ updParticles(dt);missionCheck(dt);if(!done&&!freeMode)gameTime+=dt;
+ const act=clamp(r.arm*0.6+r.drv*0.7,0,1);
+ mistAcc+=dt*(preset.mist||0)*2.2*partMul;while(mistAcc>1){mistAcc--;const a=rnd()*Math.PI*2,rr=Math.sqrt(rnd())*(POND.r+1);
+  puff(POND.x+Math.cos(a)*rr,WATER_Y+0.25+rnd()*0.4,POND.z+Math.sin(a)*rr,(rnd()-.5)*0.15,0.05+rnd()*0.06,(rnd()-.5)*0.15,9+rnd()*4,2.5,7,0.11,MISTC);}
+ exhAcc+=dt*(2.5+act*16)*partMul;while(exhAcc>1){exhAcc--;POSE.stack.getWorldPosition(_w);puff(_w.x,_w.y+0.3,_w.z,(rnd()-.5)*0.25,1.3+act*0.9,(rnd()-.5)*0.25,1.8+rnd(),0.22,1.9+act,0.25+act*0.25,SMOKEC);}
+ updAudio(r.arm,r.drv,act,r.dirt);}
+function machHud(){if(MACH==='escavadeira')return [st.load,CAP,clamp(DYN.margin,0,1)];const D=machActive();
+ const ld=MACH==='trator'?[DZ.B.load,DZ.B.cap]:MACH==='patrol'?[GR.B.load,GR.B.cap]:RT.back?[RT.bload,RT.bcap]:[RT.L.load,RT.L.cap];
+ return [ld[0],ld[1],clamp(1-Math.max(Math.abs(MV.pitch),Math.abs(MV.roll))/D.stab,0,1)];}
+function syncPose(){if(MACH==='escavadeira')Object.assign(POSE,{x:st.x,y:st.y,z:st.z,yaw:st.yaw+st.swing,S:SZ,fp:fpMount,blur:upper,stack,L:5.2*SZ,W:3.6*SZ});}
+
+// ---- estrada no morro: morro em sino e traçado em espiral subindo com rampa constante
+const HILL={x:4,z:14,h:7,s:9.5};
+const ROAD={pts:[],w:4.2,L:0};
+const MT=new Float32Array(V*V);
+function hillH(x,z){const e=Math.exp(-((x-HILL.x)**2+(z-HILL.z)**2)/(2*HILL.s*HILL.s));const f=clamp((HALF-2-Math.abs(x))/7,0,1)*clamp((HALF-2-Math.abs(z))/7,0,1);return HILL.h*e*f;}
+function buildRoad(){ROAD.pts=[];const a0=-120*Math.PI/180,a1=a0+205*Math.PI/180,n=70;let L=0;
+ for(let i=0;i<=n;i++){const t=i/n,a=a0+(a1-a0)*t,r=13.5-8*t,p={x:HILL.x+Math.cos(a)*r,z:HILL.z+Math.sin(a)*r};if(i){const q=ROAD.pts[i-1];L+=Math.hypot(p.x-q.x,p.z-q.z);}p.s=L;ROAD.pts.push(p);}
+ ROAD.L=L;const y0=getH(ROAD.pts[0].x,ROAD.pts[0].z)+0.02,y1=getH(ROAD.pts[n].x,ROAD.pts[n].z)-0.5;for(const p of ROAD.pts)p.y=y0+(y1-y0)*p.s/L;}
+function roadNear(x,z){let best=1e9,y=0;const P=ROAD.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz;let t=((x-a.x)*dx+(z-a.z)*dz)/l2;t=clamp(t,0,1);const d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t);if(d<best){best=d;y=a.y+(b.y-a.y)*t;}}return [best,y];}
+
 // =====================================================================
 // Missões
 // =====================================================================
@@ -1818,15 +2231,15 @@ const boxW=(x,z,x0,x1,z0,z1,b)=>Math.min(smooth(x0-b,x0,x),smooth(x1+b,x1,x),smo
 const TR={x0:-4,x1:8,z:7,w:1.0,depth:1.2},ACU={x:-0.5,z:8.5,r:4.6,depth:1.5},RD={x0:-6,x1:8,z0:5.4,z1:8.8,y:0.25},SLOTS=[-2.6,-0.1,2.4];
 const STUMP_POS=[[2.2,6.0],[5.4,7.6],[3.4,10.4],[-1.8,8.8],[6.6,11.0]];
 const MISSIONS=[
- {id:'carga',name:'Carregar caminhões',desc:'Encha 3 caminhões com a terra do monte.',truck:true,
+ {id:'carga',machs:['escavadeira','retro'],name:'Carregar caminhões',desc:'Encha 3 caminhões com a terra do monte.',truck:true,
   prog:()=>Math.min(1,loads/GOAL),obj:()=>`Caminhões carregados: ${Math.min(loads,GOAL)} de ${GOAL}`,
   tip:'Cave o monte à frente e gire para a direita até o caminhão.'},
- {id:'vala',name:'Abrir vala',desc:'Cave a vala marcada: 12 m de comprimento e 1,2 m de fundo.',noPile:true,
+ {id:'vala',machs:['escavadeira','retro'],name:'Abrir vala',desc:'Cave a vala marcada: 12 m de comprimento e 1,2 m de fundo.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,TR.x0-2,TR.x1+2,TR.z-3,TR.z+3,2.5);return h*(1-w)+0.05*w;});},
   marks(){const z1=TR.z-0.9,z2=TR.z+0.9;staked([[TR.x0,z1],[TR.x0+4,z1],[TR.x0+8,z1],[TR.x1,z1]],false);staked([[TR.x0,z2],[TR.x0+4,z2],[TR.x0+8,z2],[TR.x1,z2]],false);},
   zone:(x,z)=>x>=TR.x0&&x<=TR.x1&&Math.abs(z-TR.z)<=TR.w/2, done:k=>HB[k]-H[k]>=TR.depth-0.15, goal:0.9,
   obj:()=>`Vala no fundo certo: ${Math.round(mProg*100)}% (alvo 1,2 m, meta 90%)`,tip:'Cave entre as cordas: laranja falta, verde está no fundo. Jogue a terra para o lado.'},
- {id:'cano',name:'Colocar cano',desc:'A vala está aberta. Pegue os 3 tubos com a corrente e assente no fundo.',noPile:true,
+ {id:'cano',machs:['escavadeira'],name:'Colocar cano',desc:'A vala está aberta. Pegue os 3 tubos com a corrente e assente no fundo.',noPile:true,
   shape(){MISSIONS[1].shape();},
   predig(){for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,k=i*V+j;if(x<TR.x0-0.6||x>TR.x1+0.6)continue;
    const dz=Math.abs(z-TR.z),p=dz<0.6?1:clamp(1-(dz-0.6)/0.7,0,1),pe=clamp(Math.min(x-TR.x0+0.6,TR.x1+0.6-x)/0.8,0,1);H[k]=Math.min(H[k],HB[k]-TR.depth*p*pe);}},
@@ -1834,24 +2247,32 @@ const MISSIONS=[
   props(){SLOTS.forEach((sx,i)=>addPipe(-2.6+i*2.6,4.2));},
   prog:()=>pipes.filter(p=>p.state==='placed').length/3,obj:()=>`Tubos assentados: ${pipes.filter(p=>p.state==='placed').length} de 3`,
   tip:'Encoste a concha num tubo e aperte PEGAR (✕ no controle, P no teclado). Solte no fundo da vala, perto das bandeiras azuis.'},
- {id:'acude',name:'Abrir açude',desc:'Escave o açude marcado: 9 m de largura e 1,5 m de fundo no centro.',noPile:true,
+ {id:'acude',machs:['escavadeira','retro','trator'],name:'Abrir açude',desc:'Escave o açude marcado: 9 m de largura e 1,5 m de fundo no centro.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const d=Math.hypot(x-ACU.x,z-ACU.z),w=smooth(ACU.r+4.5,ACU.r+1.5,d);return h*(1-w)+0.05*w;});},
   marks(){const p=[];for(let i=0;i<10;i++){const a=i/10*Math.PI*2;p.push([ACU.x+Math.cos(a)*(ACU.r+0.7),ACU.z+Math.sin(a)*(ACU.r+0.7)]);}staked(p,false,true);},
   zone:(x,z)=>Math.hypot(x-ACU.x,z-ACU.z)<ACU.r-0.3,
   done:k=>{const [x,z]=cxz(k),d=Math.hypot(x-ACU.x,z-ACU.z)/ACU.r,t=Math.max(0.35,ACU.depth*Math.sqrt(Math.max(0,1-d*d)));return HB[k]-H[k]>=t-0.15;},goal:0.85,
   obj:()=>`Açude escavado: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Fundo em forma de bacia: mais fundo no meio. Jogue a terra fora das cordas.'},
- {id:'estrada',name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
+ {id:'estrada',machs:['trator','patrol','escavadeira','retro'],name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,RD.x0-1,RD.x1+1,RD.z0-1,RD.z1+1,2.5);let v=h*(1-w)+RD.y*w;
     const wi=boxW(x,z,RD.x0,RD.x1,RD.z0,RD.z1,1.2);v+=wi*(Math.sin(x*0.9+1)*Math.cos(z*1.3)*0.45+Math.sin(x*0.37-z*0.5)*0.3);
     const dp=Math.hypot(x-1,z-13.5);v+=1.6*Math.exp(-dp*dp/(2*1.6*1.6));return v;});},
   marks(){const a=[],b=[];for(let x=RD.x0;x<=RD.x1+0.01;x+=3.5){a.push([x,RD.z0-0.6]);b.push([x,RD.z1+0.6]);}staked(a,true);staked(b,true);},
   zone:(x,z)=>x>=RD.x0&&x<=RD.x1&&z>=RD.z0&&z<=RD.z1,done:k=>Math.abs(H[k]-RD.y)<0.18,goal:0.85,
-  obj:()=>`Faixa nivelada: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Corte o laranja alto e jogue nos buracos. Arraste a concha deitada (braço para fora ou giro) para alisar. Tem terra extra no monte atrás.'},
- {id:'tocos',name:'Arrancar tocos',desc:'Arranque os 5 tocos: enfie os dentes por baixo da raiz e puxe.',noPile:true,
+  obj:()=>`Faixa nivelada: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Deixe a faixa toda verde: corte o alto e aterre os buracos. Trator ou patrola: lâmina rente ao chão e ande devagar. Escavadeira: arraste a concha deitada. Tem terra extra no monte atrás.'},
+ {id:'tocos',machs:['escavadeira'],name:'Arrancar tocos',desc:'Arranque os 5 tocos: enfie os dentes por baixo da raiz e puxe.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,-4,9,4.5,12.5,2.5);return h*(1-w)+0.1*w;});},
   props(){STUMP_POS.forEach(p=>addStump(p[0],p[1],0.3+rnd()*0.16));},
   prog:()=>stumps.filter(s=>s.state!=='in').length/5,obj:()=>`Tocos arrancados: ${stumps.filter(s=>s.state!=='in').length} de 5`,
-  tip:'Crave os dentes no chão ao lado do toco e feche a concha ou suba a lança até ele soltar.'}];
+  tip:'Crave os dentes no chão ao lado do toco e feche a concha ou suba a lança até ele soltar.'},
+ {id:'morro',machs:['trator','patrol','escavadeira','retro'],name:'Estrada no morro',desc:'Abra a estrada marcada subindo o morro: corte o barranco de cima e aterre o lado de baixo, com rampa suave.',noPile:true,start:{x:-7,z:-5,yaw:0.45},
+  shape(){shapeTerrain((x,z,h)=>h+hillH(x,z));buildRoad();MT.fill(0);
+   for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL;if(Math.hypot(x-HILL.x,z-HILL.z)>17)continue;const r=roadNear(x,z);if(r[0]<=ROAD.w/2+0.4)MT[i*V+j]=r[1];}},
+  marks(){const A=[],B=[];const P=ROAD.pts;let next=0;for(let i=1;i<P.length;i++){if(P[i].s<next)continue;next=P[i].s+3.6;const a=P[i-1],b=P[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l,o=ROAD.w/2+0.55;
+    A.push([b.x+nx*o,b.z+nz*o]);B.push([b.x-nx*o,b.z-nz*o]);}staked(A,true);staked(B,true);stake(P[0].x,P[0].z,false);stake(P[P.length-1].x,P[P.length-1].z,false);},
+  zone:(x,z)=>Math.hypot(x-HILL.x,z-HILL.z)<17&&roadNear(x,z)[0]<=ROAD.w/2,done:k=>Math.abs(H[k]-MT[k])<0.25,goal:0.8,
+  obj:()=>`Estrada no nível certo: ${Math.round(mProg*100)}% (meta 80%)`,
+  tip:'Siga as estacas azuis morro acima. Laranja = fora do nível, verde = pronto. Corte o barranco com o trator e jogue a terra no lado de baixo. A patrola faz o acabamento fino.'}];
 let mission=MISSIONS[0],missionIdx=0,mProg=0,mCheck=0,mCells=[];
 // ---- tubos de concreto
 const pipeMat=std({color:0xa8a59c,roughness:0.9,metalness:0,map:soilAlbedo,roughnessMap:metalRough}),pipeIn=std({color:0x6d6a64,roughness:1,side:THREE.BackSide});
@@ -1863,7 +2284,10 @@ function addPipe(x,z){const g=new THREE.Group();const o=shade(new THREE.Mesh(new
  const p={g,pos:V3(x,getH(x,z)+0.42,z),state:'ground',vy:0};g.position.copy(p.pos);props.add(g);pipes.push(p);}
 const _hk=new THREE.Vector3();
 function pipeGround(p){return Math.max(getH(p.pos.x-1.05,p.pos.z),getH(p.pos.x,p.pos.z),getH(p.pos.x+1.05,p.pos.z));}
-function actionPress(){if(!started)return;if(mission.id!=='cano'){toast('Botão de pegar é usado na missão do cano');return;}
+function actionPress(){if(!started)return;
+ if(MACH==='retro'){RT.back=!RT.back;camInit=false;$('btnAct').textContent=RT.back?'PÁ':'RETRO';toast(RT.back?'Modo RETRO: o banco vira para trás, sapatas descem. Esquerdo = giro e braço, direito = lança e concha.':'Modo PÁ: pá carregadeira. Pode andar.',3600);return;}
+ if(MACH!=='escavadeira')return;
+ if(mission.id!=='cano'){toast('Botão de pegar é usado na missão do cano');return;}
  const hooked=pipes.find(p=>p.state==='hook');if(hooked){hooked.state='fall';hooked.vy=0;chain.visible=false;$('btnAct').textContent='PEGAR';return;}
  _hk.copy(HOOK);bucketPivot.localToWorld(_hk);let best=null,bd=1e9;
  for(const p of pipes){if(p.state!=='ground')continue;const d=Math.hypot(p.pos.x-_hk.x,p.pos.z-_hk.z),dy=_hk.y-p.pos.y;if(d<1.9&&dy<3&&dy>-0.6&&d<bd){best=p;bd=d;}}
@@ -1904,7 +2328,7 @@ function updStumps(dt){if(!stumps.length)return;let hint='';
 // ---- iniciar missão
 function buildMenu(){const box=$('missionGrid');box.innerHTML='';MISSIONS.forEach((m,i)=>{const b=document.createElement('button');b.className='mcard';
   let best=null;try{const v=localStorage.getItem('escav_best_'+m.id);if(v)best=+v;}catch(_){}
-  b.innerHTML=`<b>${m.name}</b><span>${m.desc}</span><em>${best?'Recorde: '+fmt(best):'Ainda não concluída'}</em>`;b.onclick=()=>beginPlay(i);box.appendChild(b);});}
+  b.innerHTML=`<b>${m.name}</b><span>${m.desc}</span><span style="opacity:.7;font-size:11px">${(m.machs||[]).map(k=>MACHS.find(x=>x.key===k).name).join(' · ')}</span><em>${best?'Recorde: '+fmt(best):'Ainda não concluída'}</em>`;b.onclick=()=>beginPlay(i);box.appendChild(b);});}
 function setupMission(i){mission=MISSIONS[i];missionIdx=i;
  if(mission.noPile){for(let k=0;k<V*V;k++)H[k]=H0[k]-PILEH[k];}else H.set(H0);
  if(mission.shape)mission.shape();HB.set(H);if(mission.predig)mission.predig();
@@ -1913,10 +2337,12 @@ function setupMission(i){mission=MISSIONS[i];missionIdx=i;
  refreshAll();tctx.setTransform(1,0,0,1,0,0);tctx.globalCompositeOperation='source-over';tctx.fillStyle='#000';tctx.fillRect(0,0,TRK_S,TRK_S);trkTex.needsUpdate=true;
  clearGroup(markers);clearGroup(props);pipes=[];stumps=[];chain.visible=false;
  if(mission.marks)mission.marks();if(mission.props)mission.props();
- resetState();if(!mission.truck){truck.state='hidden';truckG.visible=false;}
+ resetState();{const sp=mission.start||{x:0,z:0,yaw:0};st.x=sp.x;st.z=sp.z;st.yaw=sp.yaw;followTerrain(0,true);setJoints();machReset(sp);}if(!mission.truck){truck.state='hidden';truckG.visible=false;}
  mProg=0;$('hMission').textContent=mission.name;$('truckBar').style.display=mission.truck?'':'none';
- $('btnAct').style.display=(isTouch&&mission.id==='cano')?'block':'none';$('btnAct').textContent='PEGAR';setStatus(mission.tip);}
-function beginPlay(i){$('start').style.display='none';$('win').style.display='none';setupMission(i);started=true;initAudio();
+ $('btnAct').style.display=(isTouch&&((mission.id==='cano'&&MACH==='escavadeira')||MACH==='retro'))?'block':'none';$('btnAct').textContent=MACH==='retro'?'RETRO':'PEGAR';setStatus(mission.tip);}
+function beginPlay(i){$('start').style.display='none';$('win').style.display='none';
+ {const ms=MISSIONS[i].machs;if(ms&&!ms.includes(MACH)){mission=MISSIONS[i];applyMach(ms[0],true);setTimeout(()=>toast('Essa missão é com '+MACHS.find(x=>x.key===ms[0]).name+'. Troquei a máquina.',3500),5600);}}
+ setupMission(i);started=true;initAudio();
  if(isTouch){try{const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen){const p=el.requestFullscreen({navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(_){}}).catch(()=>{});}}catch(_){}}
  setTimeout(()=>toast(mission.tip,5200),300);}
 function openMenu(){started=false;buildMenu();$('win').style.display='none';$('start').style.display='flex';$('btnAct').style.display='none';padFocus=-1;}
@@ -1941,25 +2367,25 @@ function fullReset(){setupMission(missionIdx);}
 const fpPos=new THREE.Vector3(),fpQ=new THREE.Quaternion(),lookQ=new THREE.Quaternion(),eul=new THREE.Euler(0,0,0,'YXZ'),camT=new THREE.Vector3(),camP=new THREE.Vector3();
 let camInit=false;
 function updCamera(dt){
- M.glass.opacity=camMode==='fp'?0.07:0.4;
- if(camMode==='fp'){fpMount.getWorldPosition(fpPos);fpMount.getWorldQuaternion(fpQ);eul.set(fpPitch,fpYaw+Math.PI,0,'YXZ');lookQ.setFromEuler(eul);
+ M.glass.opacity=camMode==='fp'?0.07:0.4;syncPose();
+ if(camMode==='fp'){POSE.fp.getWorldPosition(fpPos);POSE.fp.getWorldQuaternion(fpQ);eul.set(fpPitch,fpYaw+Math.PI,0,'YXZ');lookQ.setFromEuler(eul);
   camera.position.copy(fpPos);camera.quaternion.copy(fpQ).multiply(lookQ);if(camera.fov!==72){camera.fov=72;fovChanged();}}
- else{const Y=st.yaw+st.swing+tpYaw,fx=Math.sin(Y),fz=Math.cos(Y);
-  camT.set(st.x+fx*2.5*SZ,st.y+2.4*SZ,st.z+fz*2.5*SZ);
+ else{const Y=POSE.yaw+tpYaw,fx=Math.sin(Y),fz=Math.cos(Y);
+  camT.set(POSE.x+fx*2.5*POSE.S,POSE.y+2.4*POSE.S,POSE.z+fz*2.5*POSE.S);
   const tx=camT.x-fx*tpDist*Math.cos(tpPitch),tz=camT.z-fz*tpDist*Math.cos(tpPitch);let ty=camT.y+tpDist*Math.sin(tpPitch);ty=Math.max(ty,getH(tx,tz)+0.7);
   if(!camInit){camP.set(tx,ty,tz);camInit=true;}else{const k=Math.min(1,dt*7);camP.x+=(tx-camP.x)*k;camP.y+=(ty-camP.y)*k;camP.z+=(tz-camP.z)*k;}
   camera.position.copy(camP);camera.lookAt(camT);if(camera.fov!==58){camera.fov=58;fovChanged();}}
  camera.updateMatrixWorld();
  sky.position.copy(camera.position);
  // 6. sombras suaves: frustum de sombra apertado em volta da máquina, sol baixo = sombras longas
- sun.position.set(st.x+lightDir.x*70,st.y+lightDir.y*70,st.z+lightDir.z*70);sun.target.position.set(st.x,st.y,st.z);sun.target.updateMatrixWorld();}
+ sun.position.set(POSE.x+lightDir.x*70,POSE.y+lightDir.y*70,POSE.z+lightDir.z*70);sun.target.position.set(POSE.x,POSE.y,POSE.z);sun.target.updateMatrixWorld();}
 function fovChanged(){camera.updateProjectionMatrix();dU.uScale.value=renderer.getDrawingBufferSize(new THREE.Vector2()).y/(2*Math.tan(camera.fov*Math.PI/360));}
 
 function updHUD(dt){
  $('hTime').textContent=fmt(gameTime);
  $('hObj').textContent=mission.obj();$('bProg').style.width=(Math.min(1,mProg/(mission.goal||1))*100).toFixed(1)+'%';$('tProg').textContent=Math.round(Math.min(1,mProg/(mission.goal||1))*100)+'%';
- $('bBucket').style.width=(st.load/CAP*100).toFixed(1)+'%';$('tBucket').textContent=st.load.toFixed(2)+' / '+CAP.toFixed(2)+' m³';
- {const mg=clamp(DYN.margin,0,1);const e=$('bStab');if(e){e.style.width=(mg*100).toFixed(0)+'%';e.style.background=mg<0.15?'#ff4a2a':mg<0.35?'#ffb020':'#5fd068';$('tStab').textContent=(Math.max(DYN.bz,DYN.bx)>0.01?'TOMBANDO':mg<0.15?'Crítica':mg<0.35?'Atenção':'Boa');}}
+ {const [ld,cp,mg]=machHud();$('bBucket').style.width=(ld/cp*100).toFixed(1)+'%';$('tBucket').textContent=ld.toFixed(2)+' / '+cp.toFixed(2)+' m³';
+  const e=$('bStab');if(e){e.style.width=(mg*100).toFixed(0)+'%';e.style.background=mg<0.15?'#ff4a2a':mg<0.35?'#ffb020':'#5fd068';$('tStab').textContent=(MACH==='escavadeira'&&Math.max(DYN.bz,DYN.bx)>0.01?'TOMBANDO':mg<0.15?'Crítica':mg<0.35?'Atenção':'Boa');}}
  if(mission.truck){$('bTruck').style.width=(truck.load/TCAP*100).toFixed(1)+'%';$('tTruck').textContent=truck.load.toFixed(1)+' / '+TCAP+' m³';}
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}}
 
@@ -1973,7 +2399,7 @@ function render(dt){
  updLinkage();for(const h of hyds)h.upd();
  const f=st.load/CAP;bDirt.visible=bHeap.visible=f>0.01;
  if(bDirt.visible){const h=0.62*f;bDirt.scale.set(1.0,h,0.95);bDirt.position.set(0,0.46-h/2,0.78);bHeap.scale.set(0.98,0.06+0.32*f,0.95);bHeap.position.set(0,0.46-h,0.78);}
- fitBlob(excBlob,st.x,st.z,st.yaw,3.6*SZ,5.2*SZ);fitBlob(truckBlob,TRUCK_X,truck.z-0.2,0,3.0,8.0);
+ fitBlob(excBlob,POSE.x,POSE.z,MACH==='escavadeira'?st.yaw:MV.yaw,POSE.W,POSE.L);truckBlob.visible=truckG.visible&&truck.roll<0.2;fitBlob(truckBlob,truckG.position.x,truckG.position.z-0.2,0,3.0,8.0);
  beacon.material=(lightsOn&&Math.sin(clock*9)>0)?M.lampOn:M.lampOff;
  updDust(dt);updBeams();updCamera(dt);
  skyU.uTime.value=clock;gTime.value=clock;beamU.uTime.value=clock;
@@ -1988,14 +2414,14 @@ function render(dt){
  dU.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity*1.6);dU.uSunI.value=Math.max(0,SUN.dir.y+0.12)*3;
  if(composer){
   curVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  if(blurPass){if(skipBlur>0){prevVP.copy(curVP);prevUpper.copy(upper.matrixWorld);skipBlur--;}
+  if(blurPass){if(skipBlur>0){prevVP.copy(curVP);prevUpper.copy(POSE.blur.matrixWorld);skipBlur--;}
    renderMask();
    blurPass.uniforms.uInvVP.value.copy(curVP).invert();blurPass.uniforms.uPrevVP.value.copy(prevVP);
-   blurPass.uniforms.uDelta.value.copy(upper.matrixWorld).invert().premultiply(prevUpper);
+   blurPass.uniforms.uDelta.value.copy(POSE.blur.matrixWorld).invert().premultiply(prevUpper);
    blurPass.uniforms.uStr.value=started?0.5*Math.min(1,(1/30)/Math.max(dt,1e-3)):0.0;}
   gradePass.uniforms.uTime.value=clock;
   composer.render();
-  prevVP.copy(curVP);prevUpper.copy(upper.matrixWorld);
+  prevVP.copy(curVP);prevUpper.copy(POSE.blur.matrixWorld);
  }else renderer.render(scene,camera);}
 function loop(now){requestAnimationFrame(loop);
  const el=now-lastT;if(el<FRAME-2)return;
@@ -2019,7 +2445,10 @@ requestAnimationFrame(loop);
 
 
 
-applyModel(modelIdx);buildMenu();setupMission(0);
+applyModel(modelIdx);
+{const box=$('machChips');MACHS.forEach(m=>{const c=document.createElement('button');c.className='chip';c.dataset.k=m.key;c.title=m.desc;c.innerHTML='<b>'+m.name+'</b>';c.onclick=()=>applyMach(m.key);box.appendChild(c);});}
+applyMach(MACH,true);buildMenu();setupMission(0);
+
 
 
 
