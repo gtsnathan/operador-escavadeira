@@ -172,6 +172,14 @@ body.touch #hint{display:none}
  </div></div>
 </div>
 
+<div class="ov" id="fail" style="display:none">
+ <div class="card"><div class="stripe" style="background:repeating-linear-gradient(45deg,#d8261c 0 18px,#111 18px 36px)"></div><div class="in">
+  <h2>Missão <em style="color:#ff5a3a">perdida</em></h2>
+  <p id="failTxt"></p>
+  <button class="big" id="btnRetry">Tentar de novo</button>
+  <button class="big alt" id="btnFailMenu">Escolher outra missão</button>
+ </div></div>
+</div>
 <div class="ov" id="win">
  <div class="card"><div class="stripe"></div><div class="in">
   <h2>Missão <em>concluída!</em></h2>
@@ -599,11 +607,20 @@ const bushGeo=(()=>{const parts=[];const dk=new THREE.Color(0x2a3d1f),lt=new THR
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),l=Math.hypot(x,y,z);nn.setXYZ(i,x/l,y/l,z/l);const s=1+0.2*Math.sin(x*7+k)*Math.sin(z*6-k);p.setXYZ(i,x*s+ox,y*s*0.75+0.35,z*s+oz);}
   colorize(g,(x,y,z,nx,ny)=>dk.clone().lerp(lt,clamp(0.3+0.6*ny,0,1)));parts.push(g);}
  return mergeGeos(parts);})();
+// árvores, capim, pedras e objetos acompanham o terreno de cada missão (e somem de cima da obra)
+const GPROPS=[];const _gm=new THREE.Matrix4(),_gs=new THREE.Matrix4().makeScale(1e-4,1e-4,1e-4);
+function regInst(m){const base=[];for(let i=0;i<m.count;i++){m.getMatrixAt(i,_gm);const e=_gm.elements,x=e[12],z=e[14],ins=Math.abs(x)<HALF-0.5&&Math.abs(z)<HALF-0.5;base.push({m:_gm.clone(),x,z,ins,off:ins?e[13]-getH(x,z):0});}GPROPS.push({m,base});}
+function regObj(o){const x=o.position.x,z=o.position.z;GPROPS.push({o,x,z,off:o.position.y-getH(x,z)});}
+function propBlocked(x,z,r){const sp=(typeof mission!=='undefined'&&mission&&mission.start)||{x:0,z:0};if(Math.hypot(x-sp.x,z-sp.z)<4.5)return true;
+ const [j0,j1]=range(x,r),[i0,i1]=range(z,r);for(let i=i0;i<=i1;i+=2)for(let j=j0;j<=j1;j+=2)if(ZM[i*V+j])return true;return false;}
+function reseatProps(){for(const G of GPROPS){if(G.o){if(Math.abs(G.x)<HALF-0.5&&Math.abs(G.z)<HALF-0.5){G.o.position.y=getH(G.x,G.z)+G.off;G.o.visible=!propBlocked(G.x,G.z,3.5);}continue;}
+  let ch=false;G.base.forEach((b,i)=>{if(!b.ins)return;_gm.copy(b.m);_gm.elements[13]=getH(b.x,b.z)+b.off;if(propBlocked(b.x,b.z,2.4))_gm.multiply(_gs);G.m.setMatrixAt(i,_gm);ch=true;});
+  if(ch)G.m.instanceMatrix.needsUpdate=true;}}
 function placeTrees(list,shadow,fGeo=foliageGeo,tGeo=trunkGeo){if(!list.length)return;const n=list.length;
  const tr=tGeo?new THREE.InstancedMesh(tGeo,barkMat,n):null,lf=new THREE.InstancedMesh(fGeo,leafMat,n);const d=new THREE.Object3D();const c=new THREE.Color();
  list.forEach((t,i)=>{d.position.set(t[0],(Math.hypot(t[0],t[1])>32?mtnH(t[0],t[1])+0.55:getH(t[0],t[1]))-0.1,t[1]);d.scale.setScalar(t[2]);d.rotation.set(0,rnd()*6.28,0);d.updateMatrix();if(tr)tr.setMatrixAt(i,d.matrix);lf.setMatrixAt(i,d.matrix);
   const v=0.85+rnd()*0.4;c.setRGB(v*(0.95+rnd()*0.15),v,v*(0.85+rnd()*0.2));lf.setColorAt(i,c);});
- lf.castShadow=shadow;lf.receiveShadow=true;scene.add(lf);if(tr){tr.castShadow=shadow;tr.receiveShadow=true;scene.add(tr);}}
+ lf.castShadow=shadow;lf.receiveShadow=true;scene.add(lf);if(tr){tr.castShadow=shadow;tr.receiveShadow=true;scene.add(tr);}regInst(lf);if(tr)regInst(tr);}
 {const far=treePos.filter(t=>!t[3]);const pines=far.filter((t,i)=>i%5<2),broad=far.filter((t,i)=>i%5>=2);
  placeTrees(treePos.filter(t=>t[3]),true);placeTrees(broad,false);placeTrees(pines,false,pineGeo,pineTrunk);
  const nearPines=[];for(let i=0;i<14;i++)nearPines.push([24+rnd()*8,8+rnd()*20,0.8+rnd()*0.5]);placeTrees(nearPines,true,pineGeo,pineTrunk);
@@ -613,7 +630,7 @@ function placeTrees(list,shadow,fGeo=foliageGeo,tGeo=trunkGeo){if(!list.length)r
 // mancha de AO debaixo das árvores próximas
 {const near=treePos.filter(t=>t[3]);const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);
  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({map:blobTex,color:0x000000,transparent:true,opacity:0.55,depthWrite:false,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2}),near.length);
- const d=new THREE.Object3D();near.forEach((t,i)=>{d.position.set(t[0],getH(t[0],t[1])+0.04,t[1]);d.scale.setScalar(4.2*t[2]);d.updateMatrix();m.setMatrixAt(i,d.matrix);});m.renderOrder=1;scene.add(m);}
+ const d=new THREE.Object3D();near.forEach((t,i)=>{d.position.set(t[0],getH(t[0],t[1])+0.04,t[1]);d.scale.setScalar(4.2*t[2]);d.updateMatrix();m.setMatrixAt(i,d.matrix);});m.renderOrder=1;scene.add(m);regInst(m);}
 // capim com vento
 const grassGeo=(()=>{const parts=[];for(let k=0;k<3;k++){const g=new THREE.PlaneGeometry(1.1,0.55,1,2).translate(0,0.275,0).toNonIndexed();g.rotateY(k*Math.PI/3);
  colorize(g,(x,y)=>new THREE.Color(0x56602e).lerp(new THREE.Color(0xe6e8b8),clamp(y/0.55,0,1)));const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);parts.push(g);}
@@ -636,7 +653,7 @@ const grass=new THREE.InstancedMesh(grassGeo,grassMat,GRASS_MAX);
   if(Math.abs(x-TRUCK_X)<4||Math.hypot(x-POND.x,z-POND.z)<POND.r+1.5||Math.hypot(x,z-3)<21)continue;
   d.position.set(x,getH(x,z)-0.03,z);d.rotation.set(0,rnd()*6.28,0);const s=0.7+rnd()*0.9;d.scale.set(s,s*(0.7+rnd()*0.7),s);d.updateMatrix();grass.setMatrixAt(n,d.matrix);
   c.setRGB(0.85+rnd()*0.25,0.85+rnd()*0.2,0.7+rnd()*0.2);grass.setColorAt(n,c);n++;}
- grass.count=n;grass.userData.max=n;grass.receiveShadow=true;scene.add(grass);}
+ grass.count=n;grass.userData.max=n;grass.receiveShadow=true;scene.add(grass);regInst(grass);}
 // pedras procedurais
 {const g=new THREE.IcosahedronGeometry(0.5,2);const p=g.attributes.position;
  for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const s=1+0.25*Math.sin(x*4.1)*Math.sin(y*3.7+1)*Math.sin(z*4.4+2)+0.12*Math.sin(x*11+z*9);y=y<-0.1?-0.1+(y+0.1)*0.2:y;p.setXYZ(i,x*s,y*s*0.7,z*s);}
@@ -644,14 +661,14 @@ const grass=new THREE.InstancedMesh(grassGeo,grassMat,GRASS_MAX);
  const m=new THREE.InstancedMesh(g,std({vertexColors:true,roughness:0.88,normalMap:soilNormal,normalScale:new THREE.Vector2(0.6,0.6)}),70);const d=new THREE.Object3D();let n=0;
  while(n<70){const a=rnd()*Math.PI*2,R=17+rnd()*26,x=Math.cos(a)*R,z=3+Math.sin(a)*R;if(Math.abs(x-TRUCK_X)<3.5||Math.hypot(x-POND.x,z-POND.z)<POND.r-1)continue;
   d.position.set(x,getH(x,z),z);d.rotation.set(rnd()*0.4,rnd()*6.28,rnd()*0.4);d.scale.setScalar(0.3+rnd()*rnd()*1.6);d.updateMatrix();m.setMatrixAt(n++,d.matrix);}
- m.castShadow=m.receiveShadow=true;scene.add(m);}
+ m.castShadow=m.receiveShadow=true;scene.add(m);regInst(m);}
 // container do escritório, cones, morros
-{const off=new THREE.Group();scene.add(off);off.position.set(16,getH(16,12),12);off.rotation.y=0.4;
+{const off=new THREE.Group();scene.add(off);off.position.set(16,getH(16,12),12);off.rotation.y=0.4;regObj(off);
  const om=std({color:0xe4e7ea,roughness:.55,metalness:.2,roughnessMap:metalRough}),ob=std({color:0x2f6fb3,roughness:.5});
  const box=(w,h,dd,m,x,y,z)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,dd),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;off.add(b);return b};
  box(6,2.6,2.5,om,0,1.4,0);box(6.1,0.2,2.6,ob,0,2.75,0);box(1.4,0.9,0.05,std({color:0x1b2733,roughness:.08,metalness:.3}),-1.2,1.6,1.26);box(0.9,2,0.05,ob,1.6,1.1,1.26);
  const cm=std({color:0xff6a13,roughness:.5}),wm=std({color:0xffffff,roughness:.5});
- [[-5,9],[-5,13],[-5,17],[5.5,-4],[2,-5.5],[-3,-5.5],[9,4],[9,9]].forEach(p=>{const y=getH(p[0],p[1]);const c=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.7,16),cm);c.position.set(p[0],y+0.35,p[1]);c.castShadow=true;scene.add(c);
+ [[-5,9],[-5,13],[-5,17],[5.5,-4],[2,-5.5],[-3,-5.5],[9,4],[9,9]].forEach(p=>{const y=getH(p[0],p[1]);const c=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.7,16),cm);c.position.set(p[0],y+0.35,p[1]);c.castShadow=true;scene.add(c);regObj(c);
   const b=new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.165,0.12,16),wm);b.position.set(p[0],y+0.42,p[1]);scene.add(b);});
 }
 // 2. Terreno fractal: serras ao redor com ruído "ridged" (cristas), abrindo um vale onde fica a cidade
@@ -1298,7 +1315,7 @@ let loads=0,total=0,gameTime=0,done=false,freeMode=false,started=false;
 function resetState(){
  Object.assign(st,{x:0,z:0,yaw:0,swing:0,boom:0.6,stick:1.6,bucket:1.0,load:0,y:0,pitch:0,roll:0,lift:0});
  Object.assign(vel,{drive:0,turn:0,swing:0,boom:0,stick:0,bucket:0});
- Object.assign(DYN,{az:0,vz:0,ax:0,vx:0,bz:0,wz:0,bx:0,wx:0,am:0,vPrev:0});for(const P of PARTS)P.init=false;
+ Object.assign(DYN,{az:0,vz:0,ax:0,vx:0,bz:0,wz:0,bx:0,wx:0,am:0,vPrev:0,capot:false,shown:false});for(const P of PARTS)P.init=false;
  Object.assign(truck,{state:'parked',load:0,z:TRUCK_Z,v:0,lastZ:TRUCK_Z});repairTruck();
  loads=0;total=0;gameTime=0;done=false;freeMode=false;
  for(let k=0;k<PN;k++)P.l[k]=0;
@@ -1362,10 +1379,11 @@ function dynStep(dt){if(dt<=0)return;
  const tip=(b,wv,s,p,L,k)=>{if(b<=1e-5){if(Math.abs(p)>L){s=Math.sign(p);wv=0;b=1e-5;}else return [0,0,s];}
   const acc=9.81*(p*s-L)/(k*SZ*SZ);wv+=acc*dt;wv*=Math.exp(-1.2*dt);b+=wv*dt;
   if(b<=0){const imp=-wv;b=0;wv=0;if(imp>0.25)rumble(Math.min(1,imp*1.5),0.6,160);}
-  if(b>0.24){b=0.24;wv=Math.min(wv,0);}return [b,wv,s];};
+  if(b>1.62){b=1.62;wv=0;}return [b,wv,s];};
  [DYN.bz,DYN.wz,DYN.sz]=tip(DYN.bz,DYN.wz,DYN.sz,pz,Lz,8.0);
  [DYN.bx,DYN.wx,DYN.sx]=tip(DYN.bx,DYN.wx,DYN.sx,px,Lx,5.2);
  const b=Math.max(DYN.bz,DYN.bx);
+ if(b>0.75&&!DYN.capot){DYN.capot=true;DYN.capT=clock;toast('A ESCAVADEIRA ESTÁ TOMBANDO!',3000);rumble(1,1,900);clang(1.3);}
  if(b>0.015&&clock-DYN.warn>3.5){DYN.warn=clock;toast(b>0.12?'PERIGO: a máquina está tombando! Recolha o braço e abaixe a concha':'Cuidado: a máquina está levantando. Carga longe demais');rumble(0.6,0.8,260);}
  return b;}
 // ---------- hidráulica: vazão da bomba dividida entre as funções, aceleração limitada pela inércia
@@ -1607,7 +1625,7 @@ function padGame(){const E=pad.edge,Hd=pad.held;
  if(Hd[12])tpDist=clamp(tpDist-0.25,5,34);if(Hd[13])tpDist=clamp(tpDist+0.25,5,34);
  if(Hd[14]){if(camMode==='fp')fpYaw=clamp(fpYaw+0.04,-2.5,2.5);else tpYaw+=0.04;}if(Hd[15]){if(camMode==='fp')fpYaw=clamp(fpYaw-0.04,-2.5,2.5);else tpYaw-=0.04;}}
 let padFocus=-1;
-function menuOverlay(){for(const id of ['win','start']){const e=$(id);if(e.style.display!=='none'&&getComputedStyle(e).display!=='none')return e;}return null;}
+function menuOverlay(){for(const id of ['fail','win','start']){const e=$(id);if(e.style.display!=='none'&&getComputedStyle(e).display!=='none')return e;}return null;}
 function padMenu(now,ov){$('padHint').style.display='block';
  const items=[...ov.querySelectorAll('.chip,.mcard,.big')].filter(e=>e.offsetParent!==null);if(!items.length)return;
  const gp=pad.gp,E=pad.edge;let mv=0;if(E[12]||E[14])mv=-1;if(E[13]||E[15])mv=1;
@@ -1730,12 +1748,15 @@ function stampTires(){if(truck.v<0.05)return;const z0=Math.min(truck.lastZ,truck
 
 function update(dt){
  if(MACH!=='escavadeira'){machUpdate(dt);return;}
+ if(DYN.capot){clock+=dt;for(const k in vel)vel[k]*=0.9;partsUpdate(dt);dynStep(dt);placeExc();setJoints();updTruck(dt);updParticles(dt);updAudio(0,0,0.2,0);
+  if(rnd()<0.4)puff(st.x+(rnd()-.5)*3,getH(st.x,st.z)+0.3,st.z+(rnd()-.5)*3,(rnd()-.5)*1.5,0.6+rnd(),(rnd()-.5)*1.5,2.6,0.8,3.5,0.4,DUSTC);
+  if(clock-DYN.capT>3&&!DYN.shown){DYN.shown=true;showFail('A escavadeira tombou. Com a máquina inclinada, não gire a concha cheia e esticada para o lado de baixo. Trabalhe de frente para a ladeira e com o braço recolhido.');}return;}
  clock+=dt;
  const I=readInput();
  hydStep(I,dt);
  // chassi: balanço e tombamento; a concha apoiada no chão segura a máquina
  {const k0={...DYN},m0=measure().all;dynStep(dt);placeExc();setJoints();const m1=measure().all;
-  if(m1>0.03&&m1>m0+0.004){const keepW=DYN.warn,kp=[DYN.pz,DYN.px,DYN.margin];Object.assign(DYN,k0);[DYN.pz,DYN.px,DYN.margin]=kp;DYN.vz*=0.3;DYN.vx*=0.3;DYN.wz=Math.min(DYN.wz,0);DYN.wx=Math.min(DYN.wx,0);DYN.warn=keepW;placeExc();setJoints();}}
+  if(m1>0.03&&m1>m0+0.004&&Math.max(DYN.bz,DYN.bx)<0.3){const keepW=DYN.warn,kp=[DYN.pz,DYN.px,DYN.margin];Object.assign(DYN,k0);[DYN.pz,DYN.px,DYN.margin]=kp;DYN.vz*=0.3;DYN.vx*=0.3;DYN.wz=Math.min(DYN.wz,0);DYN.wx=Math.min(DYN.wx,0);DYN.warn=keepW;placeExc();setJoints();}}
  const full=st.load>=CAP-1e-4;let dirtSnd=0;
  // ---- andar: a concha raspa o chão (cava) ou, se não der, a máquina para
  simDt=dt;
@@ -2093,9 +2114,9 @@ const RT_TIP=V3(0,-0.55,-0.45);
 
 // ===================== lógica comum das máquinas novas =====================
 const MDEF={
- trator:{o:DZ,Lf:1.7,Lb:1.7,W:1.0,vmax:2.3,skid:true,turn:0.62,marks:[[0.98,0,0.56,3.4,1],[-0.98,0,0.56,3.4,1]],S:1.2,F:'drive',stab:0.62},
- patrol:{o:GR,Lf:4.3,Lb:3.1,W:1.08,vmax:4.2,wb:6.65,steerMax:0.62,marks:[[1.12,4.3,0.4,0.5],[-1.12,4.3,0.4,0.5],[1.08,-2.35,0.46,0.5],[-1.08,-2.35,0.46,0.5],[1.08,-3.85,0.46,0.5],[-1.08,-3.85,0.46,0.5]],S:1.0,stab:0.55},
- retro:{o:RT,Lf:1.45,Lb:1.0,W:1.0,vmax:3.4,wb:2.4,steerMax:0.6,marks:[[1.0,-0.95,0.5,0.5],[-1.0,-0.95,0.5,0.5],[0.98,1.45,0.36,0.5],[-0.98,1.45,0.36,0.5]],S:0.8,stab:0.5}};
+ trator:{tipR:0.66,tipP:0.76,o:DZ,Lf:1.7,Lb:1.7,W:1.0,vmax:2.3,skid:true,turn:0.62,marks:[[0.98,0,0.56,3.4,1],[-0.98,0,0.56,3.4,1]],S:1.2,F:'drive',stab:0.62},
+ patrol:{tipR:0.52,tipP:0.7,o:GR,Lf:4.3,Lb:3.1,W:1.08,vmax:4.2,wb:6.65,steerMax:0.62,marks:[[1.12,4.3,0.4,0.5],[-1.12,4.3,0.4,0.5],[1.08,-2.35,0.46,0.5],[-1.08,-2.35,0.46,0.5],[1.08,-3.85,0.46,0.5],[-1.08,-3.85,0.46,0.5]],S:1.0,stab:0.55},
+ retro:{tipR:0.5,tipP:0.7,o:RT,Lf:1.45,Lb:1.0,W:1.0,vmax:3.4,wb:2.4,steerMax:0.6,marks:[[1.0,-0.95,0.5,0.5],[-1.0,-0.95,0.5,0.5],[0.98,1.45,0.36,0.5],[-0.98,1.45,0.36,0.5]],S:0.8,stab:0.5}};
 function machActive(){return MACH!=='escavadeira'?MDEF[MACH]:null;}
 function applyMach(key,quiet){MACH=key;try{localStorage.setItem('escav_mach',key);}catch(_){}
  exc.visible=key==='escavadeira';DZ.g.visible=key==='trator';GR.g.visible=key==='patrol';RT.g.visible=key==='retro';
@@ -2105,7 +2126,7 @@ function applyMach(key,quiet){MACH=key;try{localStorage.setItem('escav_mach',key
  const lb=$('lblLoad');if(lb)lb.textContent=key==='trator'||key==='patrol'?'Lâmina':key==='retro'?'Concha / pá':'Concha';
  camInit=false;if(!quiet){const m=MACHS.find(x=>x.key===key);toast(m.name+': '+m.desc,4200);}
  machReset(mission&&mission.start);}
-function machReset(sp){const s=sp||{x:0,z:0,yaw:0};Object.assign(MV,{x:s.x,z:s.z,yaw:s.yaw,v:0,w:0,steer:0});
+function machReset(sp){const s=sp||{x:0,z:0,yaw:0};Object.assign(MV,{x:s.x,z:s.z,yaw:s.yaw,v:0,w:0,steer:0,cap:null,svx:0,svz:0});
  DZ.lift=0.12;DZ.pitch=0;DZ.rip=0;DZ.B.load=0;GR.h=0.15;GR.ang=0.45;GR.shift=0;GR.B.load=0;
  Object.assign(RT,{back:false,stab:0,la:-0.05,lb:0.25,sw:0,bb:1.05,bs:-0.55,bk:-1.1,bload:0});RT.L.load=0;
  const D=machActive();if(D){groundPose(D.o.g,D.Lf,D.Lb,D.W);dzSet();grSet();rtSet();}
@@ -2119,7 +2140,21 @@ function machDrive(dt,I,D,res){const vt=I.drive*D.vmax*(1-res*0.85),g=9.81*Math.
  else{MV.steer+=clamp(I.turn*D.steerMax-MV.steer,-1.1*dt,1.1*dt);MV.w=MV.v*Math.tan(MV.steer)/D.wb;MV.yaw+=MV.w*dt;}
  const sp=MV.v*dt;return [MV.x+Math.sin(MV.yaw)*sp,MV.z+Math.cos(MV.yaw)*sp];}
 let retroWarn=0;
+function startCap(axis,s){const D=machActive();MV.cap={t:0,axis,s,ang:0,w:0.5,base:D.o.g.position.clone(),q:D.o.g.quaternion.clone()};
+ toast(MACH==='trator'?'O TRATOR ESTÁ CAPOTANDO!':'A MÁQUINA ESTÁ CAPOTANDO!',3000);rumble(1,1,900);clang(1.2);MV.v=0;MV.w=0;}
+const _cq=new THREE.Quaternion(),_cp2=new THREE.Vector3(),_cp3=new THREE.Vector3();
+function capStep(dt){const D=machActive(),C=MV.cap,g=D.o.g;C.t+=dt;C.w+=7.5*dt;C.ang=Math.min(Math.PI*0.96,C.ang+C.w*dt);if(C.ang>=Math.PI*0.96&&C.w>2){clang(1.4);rumble(1,1,500);C.w=-C.w*0.15;}
+ const b=C.base,gx=(getH(b.x+0.6,b.z)-getH(b.x-0.6,b.z))/1.2,gz=(getH(b.x,b.z+0.6)-getH(b.x,b.z-0.6))/1.2,gl=Math.hypot(gx,gz);
+ if(gl>0.05&&C.t<2.6){const sp=Math.min(5,C.t*4)*Math.min(1,gl*1.6);b.x=clamp(b.x-gx/gl*sp*dt,-HALF+2,HALF-2);b.z=clamp(b.z-gz/gl*sp*dt,-HALF+2,HALF-2);}
+ b.y+=(getH(b.x,b.z)-b.y)*Math.min(1,dt*5);
+ if(C.axis==='z'){_cq.setFromAxisAngle(ZAX,C.s*C.ang);_cp2.set(-C.s*D.W,0,0);}else{_cq.setFromAxisAngle(XAX,C.s*C.ang);_cp2.set(0,0,C.s>0?D.Lf:-D.Lb);}
+ g.quaternion.copy(C.q).multiply(_cq);_cp3.copy(_cp2).applyQuaternion(_cq);g.position.copy(b).add(_cp2.sub(_cp3).applyQuaternion(C.q));g.position.y=Math.max(g.position.y,b.y)+3.0*(1-Math.cos(C.ang))/2;g.updateMatrixWorld(true);
+ if(rnd()<0.5)puff(b.x+(rnd()-.5)*2,getH(b.x,b.z)+0.3,b.z+(rnd()-.5)*2,(rnd()-.5)*1.5,0.6+rnd(),(rnd()-.5)*1.5,2.6,0.8,3.5,0.4,DUSTC);
+ Object.assign(POSE,{x:b.x,y:b.y,z:b.z});
+ if(C.t>3&&!C.shown){C.shown=true;showFail((MACH==='trator'?'O trator':MACH==='patrol'?'A patrola':'A retroescavadeira')+' capotou. Na ladeira, vá aos pouquinhos: corte raso, longe da beirada do peral, sem virar de lado no barranco.');}}
+let tipWarn=0;
 function machStep(dt,I){const D=machActive(),O=D.o;let dirt=0,arm=0;
+ if(MV.cap){capStep(dt);return {dirt:0,arm:0,drv:0};}
  const px=MV.x,pz=MV.z,pyaw=MV.yaw,pv=MV.v;let res=0;
  // ---- comandos dos implementos (curso limitado e amortecido no fim)
  const j0=MACH==='trator'?[DZ.lift,DZ.pitch,DZ.rip]:MACH==='patrol'?[GR.h,GR.ang,GR.shift]:[RT.la,RT.lb,RT.sw,RT.bb,RT.bs,RT.bk,RT.stab];
@@ -2156,7 +2191,17 @@ function machStep(dt,I){const D=machActive(),O=D.o;let dirt=0,arm=0;
  else{res=O.res||0;[nx,nz]=machDrive(dt,I,D,res);}
  const ahead=getH(nx+Math.sin(MV.yaw)*D.Lf*Math.sign(MV.v||1),nz+Math.cos(MV.yaw)*D.Lf*Math.sign(MV.v||1));
  if(Math.abs(nx)<HALF-3&&Math.abs(nz)<HALF-3&&ahead-MV.y<1.5){MV.x=nx;MV.z=nz;}else{MV.v=0;}
+ // escorrega na ladeira muito íngreme (a esteira/pneu perde aderência)
+ {const gx=(getH(MV.x+0.7,MV.z)-getH(MV.x-0.7,MV.z))/1.4,gz=(getH(MV.x,MV.z+0.7)-getH(MV.x,MV.z-0.7))/1.4,gl=Math.hypot(gx,gz),th=Math.atan(gl),mu=D.skid?0.72:0.6;
+  MV.svx=MV.svx||0;MV.svz=MV.svz||0;const a=9.81*(Math.sin(th)-mu*Math.cos(th));
+  if(a>0&&gl>1e-3){MV.svx-=gx/gl*a*dt;MV.svz-=gz/gl*a*dt;if(clock-tipWarn>2.5){tipWarn=clock;toast('Ladeira íngreme demais: a máquina está escorregando!');rumble(0.6,0.8,300);}}
+  else{const sp=Math.hypot(MV.svx,MV.svz);if(sp>0){const k=Math.max(0,sp-6*dt)/sp;MV.svx*=k;MV.svz*=k;}}
+  if(MV.svx||MV.svz){MV.x=clamp(MV.x+MV.svx*dt,-HALF+3,HALF-3);MV.z=clamp(MV.z+MV.svz*dt,-HALF+3,HALF-3);}}
  groundPose(O.g,D.Lf,D.Lb,D.W);
+ // ---- estabilidade: inclinação lateral + força de curva; passou do limite, capota
+ {const eff=MV.roll+Math.atan(MV.v*MV.w/9.81),mR=1-Math.abs(eff)/D.tipR,mP=1-Math.abs(MV.pitch)/D.tipP;
+  if(mR<0)startCap('z',Math.sign(eff)||1);else if(mP<0)startCap('x',Math.sign(MV.pitch)||1);
+  else if(Math.min(mR,mP)<0.22&&clock-tipWarn>2.5){tipWarn=clock;toast('PERIGO: inclinação no limite! A máquina pode capotar');rumble(0.7,0.9,350);}}
  // ---- lâmina / pá no terreno
  const moving=MV.v>0.05;
  if(MACH==='trator'){const r=bladeSoil(DZ.B,DZ.bl,DZ.pts,moving,dt);DZ.res=clamp(r.maxD/0.75,0,1)*0.75+DZ.B.load/DZ.B.cap*0.18;dirt=Math.max(dirt,Math.min(1,r.cutV*12));
@@ -2201,8 +2246,31 @@ function machUpdate(dt){clock+=dt;simDt=dt;const I=readInput();const r=machStep(
  updAudio(r.arm,r.drv,act,r.dirt);}
 function machHud(){if(MACH==='escavadeira')return [st.load,CAP,clamp(DYN.margin,0,1)];const D=machActive();
  const ld=MACH==='trator'?[DZ.B.load,DZ.B.cap]:MACH==='patrol'?[GR.B.load,GR.B.cap]:RT.back?[RT.bload,RT.bcap]:[RT.L.load,RT.L.cap];
- return [ld[0],ld[1],clamp(1-Math.max(Math.abs(MV.pitch),Math.abs(MV.roll))/D.stab,0,1)];}
+ return [ld[0],ld[1],clamp(Math.min(1-Math.abs(MV.roll+Math.atan(MV.v*MV.w/9.81))/D.tipR,1-Math.abs(MV.pitch)/D.tipP),0,1)];}
 function syncPose(){if(MACH==='escavadeira')Object.assign(POSE,{x:st.x,y:st.y,z:st.z,yaw:st.yaw+st.swing,S:SZ,fp:fpMount,blur:upper,stack,L:5.2*SZ,W:3.6*SZ});}
+
+// ---- serra: crista (morro comprido) com estrada em zigue-zague de ~120 m e peral abaixo da primeira perna
+const RIDGE={top:12.5,z0:-22,zc:8,z1:27};
+function ridgeRaw(x,z){const fx=clamp((30-Math.abs(x))/6,0,1),fz=z<RIDGE.zc?smooth(RIDGE.z0,RIDGE.zc,z):1-smooth(RIDGE.zc,RIDGE.z1,z);return RIDGE.top*fz*fx;}
+function ridgeZ(y){let a=RIDGE.z0,b=RIDGE.zc;for(let i=0;i<40;i++){const m=(a+b)/2;if(RIDGE.top*smooth(RIDGE.z0,RIDGE.zc,m)<y)a=m;else b=m;}return (a+b)/2;}
+const SERRA={pts:[],w:4.2,L:0,leg1:[],pins:[]};
+function buildSerra(){const g=0.1,cut=0.35,XE=18,R=3.8,P=[];let s=0,y=0.6;SERRA.pins=[];
+ const push=(x,z,yy)=>{if(P.length){const q=P[P.length-1];s+=Math.hypot(x-q.x,z-q.z);}P.push({x,z,y:yy,s});};
+ // perna: segue a curva de nível; no começo sai da curva do grampo e vai se ajustando
+ const leg=(x0,x1,n,zStart)=>{for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;if(i)y+=g*Math.abs((x1-x0)/n);if(i===0&&P.length)continue;
+   let z=ridgeZ(y+cut);if(zStart!=null){const t=smooth(0,14,Math.abs(x-x0));z=zStart*(1-t)+Math.max(z,zStart)*t;}push(x,z,y);}};
+ // grampo (curva fechada de 180 graus) quase plano
+ const pin=(xc,side)=>{const q=P[P.length-1],zc=q.z+R,n=14;SERRA.pins.push({x:xc+side*R*0.6,z:zc,y:y+0.15});
+  for(let i=1;i<=n;i++){const a=-Math.PI/2+Math.PI*i/n;y+=0.03*Math.PI*R/n;push(xc+side*R*Math.cos(a),zc+R*Math.sin(a),y);}return q.z+2*R;};
+ leg(-XE,XE,24);SERRA.leg1=P.map(p=>({x:p.x,z:p.z}));let z2=pin(XE,1);leg(XE,-XE,24,z2);z2=pin(-XE,-1);leg(-XE,6,16,z2);
+ SERRA.pts=P;SERRA.L=s;}
+buildSerra();
+function serraNear(x,z){let best=1e9,y=0;const P=SERRA.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1e-9;let t=clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1);const d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t);if(d<best){best=d;y=a.y+(b.y-a.y)*t;}}return [best,y];}
+function leg1Z(x){const L=SERRA.leg1;if(x<=L[0].x)return L[0].z;for(let i=0;i<L.length-1;i++)if(x<=L[i+1].x){const t=(x-L[i].x)/(L[i+1].x-L[i].x);return L[i].z+(L[i+1].z-L[i].z)*t;}return L[L.length-1].z;}
+// terreno da serra: crista + peral (barranco quase vertical) logo abaixo da primeira perna da estrada
+function serraH(x,z){let h=ridgeRaw(x,z);for(const p of SERRA.pins){const d=Math.hypot(x-p.x,z-p.z),w=(1-smooth(4.5,9,d))*0.75;h=h*(1-w)+(p.y+Math.max(0,(z-p.z))*0.25)*w;}const fx=clamp((30-Math.abs(x))/6,0,1);if(Math.abs(x)<26){const zl=leg1Z(clamp(x,-18,18));const drop=4.2*(1-smooth(zl-4.4,zl-2.5,z))*smooth(-31,-24,z)*fx;h=Math.max(h-drop,Math.min(h,0.05));}
+ h+=Math.sin(x*0.7+z*0.3)*0.12+Math.sin(x*0.23-z*0.61)*0.18;return h;}
+const STRAT=new Float32Array(V*V);
 
 // ---- estrada no morro: morro em sino e traçado em espiral subindo com rampa constante
 const HILL={x:4,z:14,h:7,s:9.5};
@@ -2231,48 +2299,71 @@ const boxW=(x,z,x0,x1,z0,z1,b)=>Math.min(smooth(x0-b,x0,x),smooth(x1+b,x1,x),smo
 const TR={x0:-4,x1:8,z:7,w:1.0,depth:1.2},ACU={x:-0.5,z:8.5,r:4.6,depth:1.5},RD={x0:-6,x1:8,z0:5.4,z1:8.8,y:0.25},SLOTS=[-2.6,-0.1,2.4];
 const STUMP_POS=[[2.2,6.0],[5.4,7.6],[3.4,10.4],[-1.8,8.8],[6.6,11.0]];
 const MISSIONS=[
- {id:'carga',machs:['escavadeira','retro'],name:'Carregar caminhões',desc:'Encha 3 caminhões com a terra do monte.',truck:true,
+ {id:'eucalipto',lvl:1,machs:['escavadeira'],name:'Eucaliptal: arrancar tocos',desc:'Limpe a área para o novo plantio: arranque os 15 tocos de eucalipto, linha por linha.',noPile:true,
+  shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,-10,10,3,15,2.5);return h*(1-w)+0.08*w;});},
+  marks(){for(const z of [5.5,8.5,11.5])staked([[-8.5,z-1.5],[8.5,z-1.5]],true);},
+  props(){for(const z of [5.5,8.5,11.5])for(let k=0;k<5;k++)addEuca(-6+k*3+(rnd()-.5)*0.3,z+(rnd()-.5)*0.3,0.15+rnd()*0.07);},
+  prog:()=>stumps.filter(s=>s.state!=='in').length/stumps.length,obj:()=>`Tocos de eucalipto: ${stumps.filter(s=>s.state!=='in').length} de ${stumps.length}`,
+  tip:'Iniciante: chegue perto do toco, encoste os dentes da concha no chão ao lado dele e feche a concha (ou suba a lança). Vá linha por linha.'},
+ {id:'carga',lvl:1,machs:['escavadeira','retro'],name:'Carregar caminhões',desc:'Encha 3 caminhões com a terra do monte.',truck:true,
   prog:()=>Math.min(1,loads/GOAL),obj:()=>`Caminhões carregados: ${Math.min(loads,GOAL)} de ${GOAL}`,
   tip:'Cave o monte à frente e gire para a direita até o caminhão.'},
- {id:'vala',machs:['escavadeira','retro'],name:'Abrir vala',desc:'Cave a vala marcada: 12 m de comprimento e 1,2 m de fundo.',noPile:true,
+ {id:'vala',lvl:2,machs:['escavadeira','retro'],name:'Abrir vala',desc:'Cave a vala marcada: 12 m de comprimento e 1,2 m de fundo.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,TR.x0-2,TR.x1+2,TR.z-3,TR.z+3,2.5);return h*(1-w)+0.05*w;});},
   marks(){const z1=TR.z-0.9,z2=TR.z+0.9;staked([[TR.x0,z1],[TR.x0+4,z1],[TR.x0+8,z1],[TR.x1,z1]],false);staked([[TR.x0,z2],[TR.x0+4,z2],[TR.x0+8,z2],[TR.x1,z2]],false);},
   zone:(x,z)=>x>=TR.x0&&x<=TR.x1&&Math.abs(z-TR.z)<=TR.w/2, done:k=>HB[k]-H[k]>=TR.depth-0.15, goal:0.9,
   obj:()=>`Vala no fundo certo: ${Math.round(mProg*100)}% (alvo 1,2 m, meta 90%)`,tip:'Cave entre as cordas: laranja falta, verde está no fundo. Jogue a terra para o lado.'},
- {id:'cano',machs:['escavadeira'],name:'Colocar cano',desc:'A vala está aberta. Pegue os 3 tubos com a corrente e assente no fundo.',noPile:true,
-  shape(){MISSIONS[1].shape();},
+ {id:'cano',lvl:2,machs:['escavadeira'],name:'Colocar cano',desc:'A vala está aberta. Pegue os 3 tubos com a corrente e assente no fundo.',noPile:true,
+  shape(){MISSIONS.find(m=>m.id==='vala').shape();},
   predig(){for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,k=i*V+j;if(x<TR.x0-0.6||x>TR.x1+0.6)continue;
    const dz=Math.abs(z-TR.z),p=dz<0.6?1:clamp(1-(dz-0.6)/0.7,0,1),pe=clamp(Math.min(x-TR.x0+0.6,TR.x1+0.6-x)/0.8,0,1);H[k]=Math.min(H[k],HB[k]-TR.depth*p*pe);}},
-  marks(){MISSIONS[1].marks();SLOTS.forEach(x=>stake(x,TR.z+1.25,true));},
+  marks(){MISSIONS.find(m=>m.id==='vala').marks();SLOTS.forEach(x=>stake(x,TR.z+1.25,true));},
   props(){SLOTS.forEach((sx,i)=>addPipe(-2.6+i*2.6,4.2));},
   prog:()=>pipes.filter(p=>p.state==='placed').length/3,obj:()=>`Tubos assentados: ${pipes.filter(p=>p.state==='placed').length} de 3`,
   tip:'Encoste a concha num tubo e aperte PEGAR (✕ no controle, P no teclado). Solte no fundo da vala, perto das bandeiras azuis.'},
- {id:'acude',machs:['escavadeira','retro','trator'],name:'Abrir açude',desc:'Escave o açude marcado: 9 m de largura e 1,5 m de fundo no centro.',noPile:true,
+ {id:'acude',lvl:2,machs:['escavadeira','retro','trator'],name:'Abrir açude',desc:'Escave o açude marcado: 9 m de largura e 1,5 m de fundo no centro.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const d=Math.hypot(x-ACU.x,z-ACU.z),w=smooth(ACU.r+4.5,ACU.r+1.5,d);return h*(1-w)+0.05*w;});},
   marks(){const p=[];for(let i=0;i<10;i++){const a=i/10*Math.PI*2;p.push([ACU.x+Math.cos(a)*(ACU.r+0.7),ACU.z+Math.sin(a)*(ACU.r+0.7)]);}staked(p,false,true);},
   zone:(x,z)=>Math.hypot(x-ACU.x,z-ACU.z)<ACU.r-0.3,
   done:k=>{const [x,z]=cxz(k),d=Math.hypot(x-ACU.x,z-ACU.z)/ACU.r,t=Math.max(0.35,ACU.depth*Math.sqrt(Math.max(0,1-d*d)));return HB[k]-H[k]>=t-0.15;},goal:0.85,
   obj:()=>`Açude escavado: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Fundo em forma de bacia: mais fundo no meio. Jogue a terra fora das cordas.'},
- {id:'estrada',machs:['trator','patrol','escavadeira','retro'],name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
+ {id:'estrada',lvl:2,machs:['trator','patrol','escavadeira','retro'],name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,RD.x0-1,RD.x1+1,RD.z0-1,RD.z1+1,2.5);let v=h*(1-w)+RD.y*w;
     const wi=boxW(x,z,RD.x0,RD.x1,RD.z0,RD.z1,1.2);v+=wi*(Math.sin(x*0.9+1)*Math.cos(z*1.3)*0.45+Math.sin(x*0.37-z*0.5)*0.3);
     const dp=Math.hypot(x-1,z-13.5);v+=1.6*Math.exp(-dp*dp/(2*1.6*1.6));return v;});},
   marks(){const a=[],b=[];for(let x=RD.x0;x<=RD.x1+0.01;x+=3.5){a.push([x,RD.z0-0.6]);b.push([x,RD.z1+0.6]);}staked(a,true);staked(b,true);},
   zone:(x,z)=>x>=RD.x0&&x<=RD.x1&&z>=RD.z0&&z<=RD.z1,done:k=>Math.abs(H[k]-RD.y)<0.18,goal:0.85,
   obj:()=>`Faixa nivelada: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Deixe a faixa toda verde: corte o alto e aterre os buracos. Trator ou patrola: lâmina rente ao chão e ande devagar. Escavadeira: arraste a concha deitada. Tem terra extra no monte atrás.'},
- {id:'tocos',machs:['escavadeira'],name:'Arrancar tocos',desc:'Arranque os 5 tocos: enfie os dentes por baixo da raiz e puxe.',noPile:true,
+ {id:'tocos',lvl:2,machs:['escavadeira'],name:'Arrancar tocos',desc:'Arranque os 5 tocos: enfie os dentes por baixo da raiz e puxe.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,-4,9,4.5,12.5,2.5);return h*(1-w)+0.1*w;});},
   props(){STUMP_POS.forEach(p=>addStump(p[0],p[1],0.3+rnd()*0.16));},
-  prog:()=>stumps.filter(s=>s.state!=='in').length/5,obj:()=>`Tocos arrancados: ${stumps.filter(s=>s.state!=='in').length} de 5`,
+  prog:()=>stumps.filter(s=>s.state!=='in').length/stumps.length,obj:()=>`Tocos arrancados: ${stumps.filter(s=>s.state!=='in').length} de ${stumps.length}`,
   tip:'Crave os dentes no chão ao lado do toco e feche a concha ou suba a lança até ele soltar.'},
- {id:'morro',machs:['trator','patrol','escavadeira','retro'],name:'Estrada no morro',desc:'Abra a estrada marcada subindo o morro: corte o barranco de cima e aterre o lado de baixo, com rampa suave.',noPile:true,start:{x:-7,z:-5,yaw:0.45},
+ {id:'morro',lvl:3,machs:['trator','patrol','escavadeira','retro'],name:'Estrada no morro',desc:'Abra a estrada marcada subindo o morro: corte o barranco de cima e aterre o lado de baixo, com rampa suave.',noPile:true,start:{x:-7,z:-5,yaw:0.45},
   shape(){shapeTerrain((x,z,h)=>h+hillH(x,z));buildRoad();MT.fill(0);
    for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL;if(Math.hypot(x-HILL.x,z-HILL.z)>17)continue;const r=roadNear(x,z);if(r[0]<=ROAD.w/2+0.4)MT[i*V+j]=r[1];}},
   marks(){const A=[],B=[];const P=ROAD.pts;let next=0;for(let i=1;i<P.length;i++){if(P[i].s<next)continue;next=P[i].s+3.6;const a=P[i-1],b=P[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l,o=ROAD.w/2+0.55;
     A.push([b.x+nx*o,b.z+nz*o]);B.push([b.x-nx*o,b.z-nz*o]);}staked(A,true);staked(B,true);stake(P[0].x,P[0].z,false);stake(P[P.length-1].x,P[P.length-1].z,false);},
   zone:(x,z)=>Math.hypot(x-HILL.x,z-HILL.z)<17&&roadNear(x,z)[0]<=ROAD.w/2,done:k=>Math.abs(H[k]-MT[k])<0.25,goal:0.8,
   obj:()=>`Estrada no nível certo: ${Math.round(mProg*100)}% (meta 80%)`,
-  tip:'Siga as estacas azuis morro acima. Laranja = fora do nível, verde = pronto. Corte o barranco com o trator e jogue a terra no lado de baixo. A patrola faz o acabamento fino.'}];
+  tip:'Siga as estacas azuis morro acima. Laranja = fora do nível, verde = pronto. Corte o barranco com o trator e jogue a terra no lado de baixo. A patrola faz o acabamento fino.'},
+ {id:'encosta',lvl:4,machs:['escavadeira'],name:'Vala na encosta',desc:'Difícil: vala de 1 m na diagonal da encosta íngreme. A máquina trabalha inclinada e pode tombar.',noPile:true,start:{x:-17,z:-24,yaw:0.6},
+  shape(){shapeTerrain((x,z,h)=>h*0.3+ridgeRaw(x,z)+Math.sin(x*0.5+z*0.4)*0.1);},
+  marks(){const a=[],b=[];for(let t=0;t<=1.0001;t+=0.2){const x=-14+20*t,z=-17+12*t;a.push([x-0.5,z+0.85]);b.push([x+0.5,z-0.85]);}staked(a,false);staked(b,false);},
+  zone:(x,z)=>{const t=clamp(((x+14)*20+(z+17)*12)/544,0,1),px=-14+20*t,pz=-17+12*t;return t>0&&t<1&&Math.hypot(x-px,z-pz)<=0.5;},done:k=>HB[k]-H[k]>=0.85,goal:0.85,
+  obj:()=>`Vala no fundo: ${Math.round(mProg*100)}% (meta 85%)`,
+  tip:'Difícil: a encosta é íngreme. Posicione a máquina de frente para a ladeira, nunca de lado. Concha cheia e esticada para o lado de baixo derruba a escavadeira. Olhe a barra de estabilidade.'},
+ {id:'serra',lvl:4,machs:['trator','escavadeira','patrol','retro'],name:'Estrada na serra',desc:'Difícil: 120 m de estrada em zigue-zague subindo a serra, com peral do lado de baixo. Errou a beirada, o trator capota.',noPile:true,start:{x:-23.5,z:0,yaw:Math.PI/2},
+  shape(){shapeTerrain((x,z,h)=>h*0.25+serraH(x,z));STRAT.fill(0);const p0=SERRA.pts[0];
+   for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,k=i*V+j;const r=serraNear(x,z);if(r[0]<=SERRA.w/2+0.4)STRAT[k]=r[1];
+    const dp=Math.hypot(x-(p0.x-4.5),z-p0.z);if(dp<3.6)H[k]=H[k]*smooth(2.4,3.6,dp)+(p0.y)*(1-smooth(2.4,3.6,dp));}
+   this.start.z=p0.z;this.start.x=p0.x-4.5;},
+  marks(){const A=[],B=[];const P=SERRA.pts;let next=0;for(let i=1;i<P.length;i++){if(P[i].s<next)continue;next=P[i].s+4;const a=P[i-1],b=P[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,o=SERRA.w/2+0.55;
+    A.push([b.x+nx*o,b.z+nz*o]);B.push([b.x-nx*o,b.z-nz*o]);}staked(A,true);staked(B,true);stake(P[0].x,P[0].z,false);stake(P[P.length-1].x,P[P.length-1].z,false);
+   for(let x=-16;x<=16;x+=4){const z=leg1Z(x)-3.1;stake(x,z,false);}},
+  zone:(x,z)=>serraNear(x,z)[0]<=SERRA.w/2,done:k=>Math.abs(H[k]-STRAT[k])<0.25,goal:0.8,
+  obj:()=>`Estrada na serra no nível: ${Math.round(mProg*100)}% (meta 80%)`,
+  tip:'Difícil: as estacas laranjas marcam a beira do peral. Corte raso, de pouquinho, puxando a terra para dentro. Não deixe a esteira chegar na beirada e não vire de lado no barranco: o trator capota.'}];
 let mission=MISSIONS[0],missionIdx=0,mProg=0,mCheck=0,mCells=[];
 // ---- tubos de concreto
 const pipeMat=std({color:0xa8a59c,roughness:0.9,metalness:0,map:soilAlbedo,roughnessMap:metalRough}),pipeIn=std({color:0x6d6a64,roughness:1,side:THREE.BackSide});
@@ -2307,6 +2398,16 @@ const woodTop=(()=>{const c=document.createElement('canvas');c.width=c.height=12
  for(let r=6;r<64;r+=5+Math.random()*3){g.strokeStyle=`rgba(120,80,45,${0.25+Math.random()*0.3})`;g.lineWidth=1.5;g.beginPath();g.arc(64+Math.random()*3,64+Math.random()*3,r,0,Math.PI*2);g.stroke();}
  g.strokeStyle='rgba(70,45,25,.6)';g.lineWidth=2;g.beginPath();g.moveTo(64,64);g.lineTo(110,40);g.stroke();const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;})();
 const stumpBark=std({color:0x5b4331,roughness:0.95,normalMap:soilNormal,normalScale:new THREE.Vector2(1.5,1.5)}),stumpTop=std({map:woodTop,roughness:0.8});
+const eucaBark=std({color:0xb9a48e,roughness:0.75,normalMap:soilNormal,normalScale:new THREE.Vector2(0.6,0.6)}),eucaTop=std({color:0xe8c9a0,roughness:0.7,map:woodTop}),eucaLeaf=std({color:0x6f8f6a,roughness:0.8,side:THREE.DoubleSide});
+function addEuca(x,z,r){const g=new THREE.Group();const tr=shade(new THREE.Mesh(new THREE.CylinderGeometry(r*0.95,r*1.08,0.42,16),eucaBark));tr.position.y=0.21;g.add(tr);
+ for(let i=0;i<5;i++){const a=rnd()*Math.PI*2,st2=addBeam(g,V3(Math.cos(a)*r*0.9,0.05+rnd()*0.3,Math.sin(a)*r*0.9),V3(Math.cos(a)*r*1.05,0.1+rnd()*0.3,Math.sin(a)*r*1.05),0.05,0.02,std({color:0x8a5a3c,roughness:0.8}));}
+ const top=new THREE.Mesh(new THREE.CircleGeometry(r*0.95,16),eucaTop);top.rotation.x=-Math.PI/2;top.position.y=0.421;g.add(top);
+ // brotação: galhinhos novos com folhas compridas saindo da casca
+ for(let i=0;i<4;i++){const a=rnd()*Math.PI*2,bx=Math.cos(a)*r,bz=Math.sin(a)*r,by=0.2+rnd()*0.2,L=0.35+rnd()*0.4,ex=bx*1.6+Math.cos(a)*L*0.3,ez=bz*1.6+Math.sin(a)*L*0.3,ey=by+L;
+  addBeam(g,V3(bx,by,bz),V3(ex,ey,ez),0.015,0.015,std({color:0x9a4f3a,roughness:0.8}));
+  for(let k=0;k<5;k++){const t=0.4+k*0.14,lf=new THREE.Mesh(new THREE.PlaneGeometry(0.06,0.2),eucaLeaf);lf.position.set(bx+(ex-bx)*t,by+(ey-by)*t,bz+(ez-bz)*t);lf.rotation.set(rnd()*2,rnd()*6,rnd()*2);g.add(lf);}}
+ for(let i=0;i<5;i++){const a=i/5*Math.PI*2+rnd()*0.6,L=0.5+rnd()*0.4;addBeam(g,V3(Math.cos(a)*r*0.8,0.04,Math.sin(a)*r*0.8),V3(Math.cos(a)*(r+L),-0.3,Math.sin(a)*(r+L)),0.07,0.06,eucaBark);}
+ const gy=getH(x,z);g.position.set(x,gy-0.03,z);g.rotation.y=rnd()*6;props.add(g);stumps.push({g,x,z,r,gy,hp:1,state:'in',t:0,easy:1.9});}
 function addStump(x,z,r){const g=new THREE.Group();const tr=shade(new THREE.Mesh(new THREE.CylinderGeometry(r*0.9,r,0.62,14),stumpBark));tr.position.y=0.31;g.add(tr);
  const top=new THREE.Mesh(new THREE.CircleGeometry(r*0.9,14),stumpTop);top.rotation.x=-Math.PI/2;top.position.y=0.621;g.add(top);
  const fl=shade(new THREE.Mesh(new THREE.ConeGeometry(r*1.55,0.4,14,1,true),stumpBark));fl.position.y=0.1;g.add(fl);
@@ -2317,16 +2418,19 @@ function updStumps(dt){if(!stumps.length)return;let hint='';
  for(const s of stumps){
   if(s.state==='in'){const dx=tip.x-s.x,dz=tip.z-s.z,d=Math.hypot(dx,dz);const eng=d<s.r+1.0&&d>s.r-0.05&&tip.y<getH(tip.x,tip.z)+0.08;
    if(eng){const pull=Math.max(vel.bucket,vel.boom,vel.stick*0.6);hint=`Engatado no toco: ${Math.round((1-s.hp)*100)}% — feche a concha ou suba a lança`;
-    if(pull>0.1){s.hp-=dt*0.42*pull;s.g.rotation.set(Math.sin(clock*31)*0.04*pull,0,Math.cos(clock*27)*0.04*pull);rumble(0.35,0.5,80);
+    if(pull>0.1){s.hp-=dt*0.42*pull*(s.easy||1);s.g.rotation.set(Math.sin(clock*31)*0.04*pull,0,Math.cos(clock*27)*0.04*pull);rumble(0.35,0.5,80);
      if(rnd()<0.4)spawn(s.x+(rnd()-.5)*1.2,s.gy+0.2,s.z+(rnd()-.5)*1.2,(rnd()-.5)*1.5,1.5+rnd()*1.5,(rnd()-.5)*1.5);
      if(s.hp<=0){s.state='fly';s.t=0;s.from=V3(s.x,s.gy-0.05,s.z);const ax=st.x-s.x,az=st.z-s.z,al=Math.hypot(ax,az)||1;s.to=V3(s.x+ax/al*1.8-az/al*1.2,0,s.z+az/al*1.8+ax/al*1.2);s.to.y=getH(s.to.x,s.to.z)+0.1;
-      crater(s.x,s.z,1.1,0.55);flushTerrain();rumble(1,1,400);toast(`Toco arrancado! (${stumps.filter(q=>q.state!=='in').length}/5)`);
+      crater(s.x,s.z,1.1,0.55);flushTerrain();rumble(1,1,400);toast(`Toco arrancado! (${stumps.filter(q=>q.state!=='in').length}/${stumps.length})`);
       for(let i=0;i<20;i++)spawn(s.x+(rnd()-.5),s.gy+0.3,s.z+(rnd()-.5),(rnd()-.5)*3,2+rnd()*3,(rnd()-.5)*3);}}}
    else s.g.rotation.set(0,0,0);}
   else if(s.state==='fly'){s.t=Math.min(1,s.t+dt*1.1);const t=s.t;s.g.position.lerpVectors(s.from,s.to,t);s.g.position.y+=Math.sin(t*Math.PI)*1.4;s.g.rotation.set(0,0,t*1.45);if(t>=1)s.state='out';}}
  if(hint)setStatus(hint);}
 // ---- iniciar missão
-function buildMenu(){const box=$('missionGrid');box.innerHTML='';MISSIONS.forEach((m,i)=>{const b=document.createElement('button');b.className='mcard';
+const LVLS=['','Iniciante','Intermediário','Avançado','Difícil'],LVLC=['','#5fd068','#ffb020','#ff8a2a','#ff4a3a'];
+function buildMenu(){const box=$('missionGrid');box.innerHTML='';let last=0;MISSIONS.map((m,i)=>[m,i]).sort((a,b)=>(a[0].lvl||2)-(b[0].lvl||2)||a[1]-b[1]).forEach(([m,i])=>{
+  if((m.lvl||2)!==last){last=m.lvl||2;const h=document.createElement('div');h.style.cssText='grid-column:1/-1;font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin:6px 0 0;color:'+LVLC[last];h.textContent=LVLS[last];box.appendChild(h);}
+  const b=document.createElement('button');b.className='mcard';if(m.lvl===4)b.style.borderLeft='4px solid #ff4a3a';
   let best=null;try{const v=localStorage.getItem('escav_best_'+m.id);if(v)best=+v;}catch(_){}
   b.innerHTML=`<b>${m.name}</b><span>${m.desc}</span><span style="opacity:.7;font-size:11px">${(m.machs||[]).map(k=>MACHS.find(x=>x.key===k).name).join(' · ')}</span><em>${best?'Recorde: '+fmt(best):'Ainda não concluída'}</em>`;b.onclick=()=>beginPlay(i);box.appendChild(b);});}
 function setupMission(i){mission=MISSIONS[i];missionIdx=i;
@@ -2338,9 +2442,10 @@ function setupMission(i){mission=MISSIONS[i];missionIdx=i;
  clearGroup(markers);clearGroup(props);pipes=[];stumps=[];chain.visible=false;
  if(mission.marks)mission.marks();if(mission.props)mission.props();
  resetState();{const sp=mission.start||{x:0,z:0,yaw:0};st.x=sp.x;st.z=sp.z;st.yaw=sp.yaw;followTerrain(0,true);setJoints();machReset(sp);}if(!mission.truck){truck.state='hidden';truckG.visible=false;}
+ reseatProps();
  mProg=0;$('hMission').textContent=mission.name;$('truckBar').style.display=mission.truck?'':'none';
  $('btnAct').style.display=(isTouch&&((mission.id==='cano'&&MACH==='escavadeira')||MACH==='retro'))?'block':'none';$('btnAct').textContent=MACH==='retro'?'RETRO':'PEGAR';setStatus(mission.tip);}
-function beginPlay(i){$('start').style.display='none';$('win').style.display='none';
+function beginPlay(i){$('start').style.display='none';$('win').style.display='none';$('fail').style.display='none';
  {const ms=MISSIONS[i].machs;if(ms&&!ms.includes(MACH)){mission=MISSIONS[i];applyMach(ms[0],true);setTimeout(()=>toast('Essa missão é com '+MACHS.find(x=>x.key===ms[0]).name+'. Troquei a máquina.',3500),5600);}}
  setupMission(i);started=true;initAudio();
  if(isTouch){try{const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen){const p=el.requestFullscreen({navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(_){}}).catch(()=>{});}}catch(_){}}
@@ -2349,6 +2454,7 @@ function openMenu(){started=false;buildMenu();$('win').style.display='none';$('s
 function missionCheck(dt){mCheck+=dt;if(mCheck<0.4)return;mCheck=0;
  if(mCells.length){let n=0;for(const k of mCells)if(mission.done(k))n++;mProg=n/mCells.length;}else if(mission.prog)mProg=mission.prog();
  if(!freeMode&&!done&&mProg>=(mission.goal||1)-1e-6){done=true;rumble(0.8,0.8,500);setTimeout(showMissionDone,1300);toast('Missão cumprida!');}}
+function showFail(t){done=true;$('failTxt').textContent=t;$('fail').style.display='flex';padFocus=-1;rumble(0.5,0.5,300);}
 function showMissionDone(){const key='escav_best_'+mission.id;let best=null;try{const v=localStorage.getItem(key);if(v)best=+v;}catch(_){}
  let rec=false;if(best===null||gameTime<best){best=gameTime;rec=true;try{localStorage.setItem(key,String(gameTime));}catch(_){}}
  $('winTxt').innerHTML=`<b>${mission.name}</b> em <b>${fmt(gameTime)}</b>. Terra movida: ${total.toFixed(1)} m³.`+(rec?'<br><b style="color:#f5b400">Novo recorde!</b>':`<br>Recorde: ${fmt(best)}`);
@@ -2356,6 +2462,8 @@ function showMissionDone(){const key='escav_best_'+mission.id;let best=null;try{
  $('win').style.display='flex';padFocus=-1;}
 $('btnNext').onclick=()=>beginPlay((missionIdx+1)%MISSIONS.length);
 $('btnAgain').onclick=()=>openMenu();
+$('btnRetry').onclick=()=>{$('fail').style.display='none';beginPlay(missionIdx);};
+$('btnFailMenu').onclick=()=>{$('fail').style.display='none';openMenu();};
 $('btnFree').onclick=()=>{freeMode=true;$('win').style.display='none';setStatus('Modo livre');};
 $('btnMenu').onclick=()=>openMenu();
 $('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();actionPress();});
@@ -2370,9 +2478,10 @@ function updCamera(dt){
  M.glass.opacity=camMode==='fp'?0.07:0.4;syncPose();
  if(camMode==='fp'){POSE.fp.getWorldPosition(fpPos);POSE.fp.getWorldQuaternion(fpQ);eul.set(fpPitch,fpYaw+Math.PI,0,'YXZ');lookQ.setFromEuler(eul);
   camera.position.copy(fpPos);camera.quaternion.copy(fpQ).multiply(lookQ);if(camera.fov!==72){camera.fov=72;fovChanged();}}
- else{const Y=POSE.yaw+tpYaw,fx=Math.sin(Y),fz=Math.cos(Y);
+ else{const capo=(MV.cap&&MACH!=='escavadeira')||(DYN.capot&&MACH==='escavadeira'),tD=capo?Math.max(tpDist,14):tpDist,tPi=capo?Math.max(tpPitch,0.75):tpPitch;const Y=POSE.yaw+tpYaw,fx=Math.sin(Y),fz=Math.cos(Y);
   camT.set(POSE.x+fx*2.5*POSE.S,POSE.y+2.4*POSE.S,POSE.z+fz*2.5*POSE.S);
-  const tx=camT.x-fx*tpDist*Math.cos(tpPitch),tz=camT.z-fz*tpDist*Math.cos(tpPitch);let ty=camT.y+tpDist*Math.sin(tpPitch);ty=Math.max(ty,getH(tx,tz)+0.7);
+  const tx=camT.x-fx*tD*Math.cos(tPi),tz=camT.z-fz*tD*Math.cos(tPi);let ty=camT.y+tD*Math.sin(tPi);
+  if(capo){const gx=getH(POSE.x+1,POSE.z)-getH(POSE.x-1,POSE.z),gz=getH(POSE.x,POSE.z+1)-getH(POSE.x,POSE.z-1),gl=Math.hypot(gx,gz)||1;const ux=gl>0.05?gx/gl:-fx,uz=gl>0.05?gz/gl:-fz;const cx=POSE.x+ux*11,cz=POSE.z+uz*11;camT.set(POSE.x,POSE.y+1,POSE.z);ty=Math.max(getH(cx,cz)+6,POSE.y+8);camP.x+=(cx-camP.x)*Math.min(1,dt*3);camP.z+=(cz-camP.z)*Math.min(1,dt*3);camP.y+=(ty-camP.y)*Math.min(1,dt*3);camera.position.copy(camP);camera.lookAt(camT);camera.updateMatrixWorld();sky.position.copy(camera.position);return;}ty=Math.max(ty,getH(tx,tz)+0.7);
   if(!camInit){camP.set(tx,ty,tz);camInit=true;}else{const k=Math.min(1,dt*7);camP.x+=(tx-camP.x)*k;camP.y+=(ty-camP.y)*k;camP.z+=(tz-camP.z)*k;}
   camera.position.copy(camP);camera.lookAt(camT);if(camera.fov!==58){camera.fov=58;fovChanged();}}
  camera.updateMatrixWorld();
@@ -2448,6 +2557,7 @@ requestAnimationFrame(loop);
 applyModel(modelIdx);
 {const box=$('machChips');MACHS.forEach(m=>{const c=document.createElement('button');c.className='chip';c.dataset.k=m.key;c.title=m.desc;c.innerHTML='<b>'+m.name+'</b>';c.onclick=()=>applyMach(m.key);box.appendChild(c);});}
 applyMach(MACH,true);buildMenu();setupMission(0);
+
 
 
 
