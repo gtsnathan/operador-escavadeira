@@ -1569,6 +1569,7 @@ const QUAL={
 const QORDER=['alta','media','baixa'];
 let qName=isTouch?'media':'alta',Q=QUAL[qName],resScale=isTouch?0.85:1,resCeil=1,frameNo=0,shadowType=null;
 const RES_MIN=0.55;
+function resMin(){if(qName==='baixa')return RES_MIN;const ph=innerHeight*Math.min(window.devicePixelRatio||1,Q.pr);return clamp(520/ph,RES_MIN,1);}
 function bufSize(){const pr=renderer.getPixelRatio();return [Math.max(2,Math.floor(innerWidth*pr)),Math.max(2,Math.floor(innerHeight*pr))];}
 function disposeComposer(){if(!composer)return;composer.renderTarget1.dispose();composer.renderTarget2.dispose();
  if(composer.renderTarget1.depthTexture)composer.renderTarget1.depthTexture.dispose();if(composer.renderTarget2.depthTexture)composer.renderTarget2.depthTexture.dispose();
@@ -1610,8 +1611,8 @@ function adaptFPS(now){const el=now-fpsWin.t0;if(el<1000)return;const fps=fpsWin
  $('fps').textContent=Math.round(fps)+' FPS · '+Math.round(bufSize()[1])+'p';
  if(!started||now<fpsWin.cool||document.hidden)return;
  if(fps<27){fpsWin.good=0;fpsWin.bad++;
-  if(fpsWin.lastRaise&&now-fpsWin.lastRaise<4000)resCeil=Math.max(RES_MIN,Math.round((resScale-0.05)*100)/100);
-  if(resScale>RES_MIN+0.001){setRes(Math.max(RES_MIN,Math.round((resScale-0.07)*100)/100));fpsWin.cool=now+1200;}
+  const rm=resMin();if(fpsWin.lastRaise&&now-fpsWin.lastRaise<4000)resCeil=Math.max(rm,Math.round((resScale-0.05)*100)/100);
+  if(resScale>rm+0.001){setRes(Math.max(rm,Math.round((resScale-0.07)*100)/100));fpsWin.cool=now+1200;}
   else if(fpsWin.bad>=3){const i=QORDER.indexOf(qName);if(i<QORDER.length-1){qName=QORDER[i+1];resScale=0.85;resCeil=1;applyQuality(true);toast('Gráficos ajustados para manter 30 FPS');}}}
  else if(fps>=29.2){fpsWin.bad=0;fpsWin.good++;
   if(fpsWin.good>=4&&resScale<resCeil-0.001){setRes(Math.min(resCeil,Math.round((resScale+0.05)*100)/100));fpsWin.lastRaise=now;fpsWin.good=0;fpsWin.cool=now+1200;}}
@@ -1946,7 +1947,7 @@ function bigTire(parent,x,y,z,r,w,rimMat,steer){const pivot=new THREE.Group();pi
  return {pivot,g,r};}
 function fitCyl(cyls,set,lo,hi){let a=1e9,b=0;for(let i=0;i<=20;i++){set(lo+(hi-lo)*i/20);for(const c of cyls){const d=c.ends();a=Math.min(a,d);b=Math.max(b,d);}}for(const c of cyls)c.fit(a,b);}
 // apoio no chão para qualquer máquina: 4 pontos (frente, trás, esquerda, direita)
-function groundPose(g,Lf,Lb,W){const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw),lx=Math.cos(MV.yaw),lz=-Math.sin(MV.yaw);
+function groundPose(g,Lf,Lb,W){if(g===GR.g){graderPose();return;}const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw),lx=Math.cos(MV.yaw),lz=-Math.sin(MV.yaw);
  const hF=getH(MV.x+fx*Lf,MV.z+fz*Lf),hB=getH(MV.x-fx*Lb,MV.z-fz*Lb),hL=getH(MV.x+lx*W,MV.z+lz*W),hR=getH(MV.x-lx*W,MV.z-lz*W);
  MV.y=(hF+hB+hL+hR)/4;MV.pitch=Math.atan2(hB-hF,Lf+Lb);MV.roll=Math.atan2(hL-hR,2*W);
  g.position.set(MV.x,MV.y,MV.z);g.rotation.set(MV.pitch,MV.yaw,MV.roll,'YXZ');g.updateMatrixWorld(true);}
@@ -2051,46 +2052,66 @@ function dzSet(){DZ.bp.rotation.x=-DZ.lift;DZ.bl.rotation.x=DZ.pitch+DZ.lift;DZ.
 {const k=[DZ.lift,DZ.pitch,DZ.rip];fitCyl(DZ.cyl.filter((c,i)=>i<2),v=>{DZ.rip=v;dzSet();},0,0.9);fitCyl(DZ.cyl.filter((c,i)=>i>=2&&i%2===0),v=>{DZ.lift=v;dzSet();},-0.2,0.36);
  fitCyl(DZ.cyl.filter((c,i)=>i>=2&&i%2===1),v=>{DZ.pitch=v;dzSet();},-0.25,0.3);[DZ.lift,DZ.pitch,DZ.rip]=k;dzSet();}
 
-// ===================== MOTONIVELADORA (patrola) =====================
-const GR={g:new THREE.Group(),h:0.15,ang:0.45,shift:0,B:{load:0,cap:0.9,r:0.26,windrow:1,hold:false},wheels:[],front:[],cyl:[],pts:[]};
-{const g=GR.g;scene.add(g);g.visible=false;
- // tandem traseiro (4 rodas) e caixas do tandem
- for(const s of [1,-1]){for(const z of [-2.35,-3.85]){const t=bigTire(g,s*1.08,0.66,z,0.66,0.46,M.yellowD);GR.wheels.push(t);}
-  profileX(g,[[-1.95,0.45],[-4.25,0.45],[-4.4,0.7],[-4.25,0.95],[-1.95,0.95],[-1.8,0.7]],0.24,M.yellowD,0.04,s*0.74);}
+// ===================== MOTONIVELADORA (patrola) — geometria real: entre-eixos 6,2 m, lâmina 2,6 m à frente do pivô do tandem =====================
+const GR_ZP=-2.6,GR_ZF=3.6,GR_K=-GR_ZP/(GR_ZF-GR_ZP);
+const GR={g:new THREE.Group(),h:0.12,ang:0.45,shift:0,B:{load:0,cap:0.9,r:0.26,windrow:1,hold:false},wheels:[],front:[],tand:[],cyl:[],pts:[]};
+{const g=GR.g;scene.add(g);g.visible=false;const ZP=GR_ZP,ZF=GR_ZF;
+ // tandem: caixa oscilante (com corrente por dentro) e duas rodas por lado
+ for(const s of [1,-1]){const tg=new THREE.Group();tg.position.set(s*0.8,0.66,ZP);g.add(tg);GR.tand.push([tg,s]);
+  profileX(tg,[[0.98,-0.2],[-0.98,-0.2],[-1.1,0],[-0.98,0.22],[0.98,0.22],[1.1,0]],0.24,M.yellowD,0.04,0);
+  for(const z of [0.75,-0.75]){addCyl(tg,0.14,0.28,M.dark,0,0,z,'x',14);const t=bigTire(tg,s*0.3,0,z,0.66,0.46,M.yellowD);GR.wheels.push(t);}
+  addCyl(tg,0.2,0.2,M.dark,-s*0.18,0,0,'x',16);rbox(g,0.55,0.05,2.05,0.02,M.yellow,s*1.08,1.42,ZP);}
  // chassi traseiro e motor
- rbox(g,1.2,0.5,3.0,0.05,M.black,0,1.05,-3.1);
- profileX(g,[[-1.75,1.1],[-4.55,1.1],[-4.62,1.3],[-4.55,1.98],[-2.0,2.12],[-1.75,2.0]],1.5,M.yellow,0.06);
- for(const s of [1,-1]){rbox(g,0.02,0.5,1.3,0.01,M.black,s*0.76,1.6,-3.6);for(let k=0;k<6;k++)addBox(g,0.03,0.03,1.25,M.dark,s*0.765,1.42+k*0.075,-3.6);
-  const sm=addBeam(g,V3(s*0.758,1.15,-2.6),V3(s*0.758,2.05,-2.6),0.012,0.012,M.black);sm.castShadow=false;}
- rbox(g,1.6,0.4,0.25,0.04,M.dark,0,0.95,-4.7);for(const s of [1,-1]){const tl=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.09),M.redLamp);tl.position.set(s*0.6,1.05,-4.835);tl.rotation.y=Math.PI;g.add(tl);}
- const stackG=addCyl(g,0.06,0.55,M.dark,0.45,2.38,-3.3);addCyl(g,0.11,0.26,M.black,-0.4,2.25,-3.0);
- for(const s of [1,-1])rbox(g,0.52,0.05,1.2,0.02,M.yellow,s*1.08,1.42,-3.1);
- // cabine
- const fpG=cabBox(g,0,1.2,-1.95,-0.35,1.6,1.95,{mid:true});
- // pescoço (viga em arco) até o eixo dianteiro
- const neck=bez([0,1.5],[1.6,2.05],[4.25,1.15],14);for(let i=0;i<neck.length-1;i++)addBeam(g,V3(0,neck[i][1],neck[i][0]),V3(0,neck[i+1][1],neck[i+1][0]),0.42,0.5,M.yellow);
- rbox(g,0.9,0.5,0.6,0.06,M.yellow,0,1.35,-0.2);
- addBeam(g,V3(-1.0,0.66,4.3),V3(1.0,0.66,4.3),0.2,0.24,M.black);addBox(g,0.3,0.5,0.3,M.yellowD,0,0.95,4.3);
- for(const s of [1,-1]){const t=bigTire(g,s*1.12,0.62,4.3,0.62,0.4,M.yellowD);GR.front.push(t);}
- rbox(g,1.4,0.32,0.18,0.04,M.dark,0,1.0,4.75);for(const s of [1,-1]){rbox(g,0.2,0.12,0.08,0.03,M.dark,s*0.45,1.32,4.8);const l=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.08),M.lampOff);l.position.set(s*0.45,1.32,4.845);g.add(l);}
- // barra de tração, círculo e lâmina
- const ci=new THREE.Group();ci.position.set(0,0.62,1.2);g.add(ci);GR.ci=ci;
- addCyl(ci,0.78,0.08,M.dark,0,0,0,null,36);for(let k=0;k<24;k++){const a=k/24*Math.PI*2;addBox(ci,0.06,0.07,0.06,M.steel,Math.cos(a)*0.8,0,Math.sin(a)*0.8);}
- for(const s of [1,-1])addBeam(g,V3(s*0.3,1.25,3.95),V3(s*0.7,0.7,1.2),0.12,0.14,M.yellowD);
+ rbox(g,1.15,0.5,3.2,0.05,M.black,0,1.02,-3.5);
+ profileX(g,[[-2.15,1.08],[-4.95,1.08],[-5.05,1.3],[-4.95,1.98],[-2.4,2.1],[-2.15,1.95]],1.5,M.yellow,0.06);
+ for(const s of [1,-1]){rbox(g,0.02,0.5,1.4,0.01,M.black,s*0.76,1.6,-3.9);for(let k=0;k<6;k++)addBox(g,0.03,0.03,1.35,M.dark,s*0.765,1.42+k*0.075,-3.9);
+  const sm=addBeam(g,V3(s*0.758,1.15,-2.9),V3(s*0.758,2.05,-2.9),0.012,0.012,M.black);sm.castShadow=false;addBox(g,0.03,0.04,0.12,M.black,s*0.765,1.6,-3.0);}
+ rbox(g,1.3,0.7,0.05,0.02,M.black,0,1.55,-5.08);for(let k=0;k<7;k++)addBox(g,1.22,0.03,0.04,M.dark,0,1.27+k*0.09,-5.11);
+ rbox(g,1.8,0.42,0.3,0.04,M.dark,0,0.9,-5.25);for(const x of [-0.55,0,0.55]){addBeam(g,V3(x,0.9,-5.35),V3(x,0.35,-5.55),0.08,0.16,M.yellowD);addBox(g,0.07,0.12,0.1,M.steel,x,0.28,-5.6);}
+ for(const s of [1,-1]){const tl=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.09),M.redLamp);tl.position.set(s*0.7,1.12,-5.405);tl.rotation.y=Math.PI;g.add(tl);}
+ const stackG=addCyl(g,0.06,0.55,M.dark,0.45,2.38,-3.7);addCyl(g,0.08,0.1,M.black,0.45,2.12,-3.7);addCyl(g,0.11,0.26,M.black,-0.4,2.25,-3.3);addCyl(g,0.14,0.07,M.dark,-0.4,2.4,-3.3);
+ // articulação e cabine
+ addCyl(g,0.2,0.55,M.dark,0,1.15,-2.0,null,16);
+ const fpG=cabBox(g,0,1.32,-2.2,-0.62,1.6,1.95,{mid:true});
+ // pescoço em arco até o eixo dianteiro, com o berço dos cilindros de levante
+ const neck=bez([-0.55,1.55],[1.2,2.1],[ZF,1.12],16);for(let i=0;i<neck.length-1;i++){const a=neck[i],b=neck[i+1];addBeam(g,V3(0,a[1],a[0]),V3(0,b[1],b[0]),0.42,0.5,M.yellow);}
+ rbox(g,1.0,0.32,0.5,0.06,M.yellow,0,1.98,0.35);for(const s of [1,-1])addCyl(g,0.09,0.12,M.dark,s*0.42,1.98,0.35,'x',12);
+ rbox(g,0.9,0.5,0.55,0.06,M.yellow,0,1.38,-0.45);
+ // eixo dianteiro oscilante, rodas que esterçam, para-choque e luzes
+ addBeam(g,V3(-1.0,0.62,ZF),V3(1.0,0.62,ZF),0.2,0.24,M.black);addBox(g,0.3,0.5,0.3,M.yellowD,0,0.95,ZF);
+ for(const s of [1,-1]){const t=bigTire(g,s*1.12,0.62,ZF,0.62,0.4,M.yellowD);GR.front.push(t);rbox(g,0.46,0.05,0.9,0.02,M.yellow,s*1.12,1.32,ZF);}
+ rbox(g,1.5,0.36,0.16,0.04,M.dark,0,1.0,ZF+0.6);for(const s of [1,-1]){rbox(g,0.2,0.12,0.08,0.03,M.dark,s*0.45,1.34,ZF+0.62);const l=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.08),M.lampOff);l.position.set(s*0.45,1.34,ZF+0.665);g.add(l);}
+ // barra de tração em A, círculo dentado e lâmina (aiveca)
+ for(const s of [1,-1])addBeam(g,V3(s*0.18,1.08,ZF-0.45),V3(s*0.78,0.62,0.25),0.12,0.15,M.yellowD);
+ const ball=shade(new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8),M.dark));ball.position.set(0,1.08,ZF-0.45);g.add(ball);
+ const ci=new THREE.Group();ci.position.set(0,0.62,0);g.add(ci);GR.ci=ci;
+ addCyl(ci,0.8,0.08,M.dark,0,0,0,null,40);addCyl(ci,0.62,0.1,M.yellowD,0,0.02,0,null,32);for(let k=0;k<32;k++){const a=k/32*Math.PI*2;addBox(ci,0.05,0.07,0.05,M.steel,Math.cos(a)*0.83,0,Math.sin(a)*0.83);}
  const bg=new THREE.Group();ci.add(bg);GR.bg=bg;
- const front=bez([0.18,-0.55],[-0.12,-0.2],[0.06,0.18],10),back=front.map(p=>[p[0]-0.06,p[1]]).reverse();
- profileX(bg,front.concat(back),3.7,M.yellow,0.015);addBeam(bg,V3(-1.84,-0.54,0.19),V3(1.84,-0.54,0.19),0.04,0.1,M.steel);
- for(const s of [1,-1]){addBeam(bg,V3(s*0.55,0,-0.05),V3(s*0.55,-0.35,0.0),0.08,0.1,M.yellowD);profileX(bg,[[0.22,-0.56],[0.0,-0.56],[-0.04,0.17],[0.08,0.2]],0.04,M.yellowD,0.01,s*1.86);}
- for(const x of [-1.2,-0.4,0.4,1.2])addBeam(bg,V3(x,-0.45,0.04),V3(x,0.12,-0.02),0.06,0.08,M.yellowD);
- GR.heap=shade(new THREE.Mesh(heapGeo,M.dirt));GR.heap.position.set(0,-0.55,0.4);GR.heap.visible=false;bg.add(GR.heap);
- for(const s of [1,-1])GR.cyl.push(hydraulic(g,g,V3(s*0.42,1.75,1.55),ci,V3(s*0.75,0.05,0.1),0.07));
- for(let i=0;i<=12;i++)GR.pts.push(V3(-1.82+i*3.64/12,-0.55,0.2));
+ const front=bez([0.2,-0.58],[-0.15,-0.22],[0.05,0.07],12),back=front.map(p=>[p[0]-0.05,p[1]]).reverse();
+ profileX(bg,front.concat(back),3.7,M.yellow,0.012);
+ addBeam(bg,V3(-1.84,-0.56,0.205),V3(1.84,-0.56,0.205),0.035,0.1,M.steel);
+ for(let k=0;k<16;k++){const b=addCyl(bg,0.016,0.03,M.black,-1.7+k*0.227,-0.53,0.235,'z',6);}
+ for(const s of [1,-1]){profileX(bg,[[0.24,-0.6],[0.0,-0.6],[-0.04,0.08],[0.08,0.11]],0.04,M.yellowD,0.01,s*1.87);addBeam(bg,V3(s*0.55,0.05,-0.06),V3(s*0.55,-0.32,-0.02),0.08,0.1,M.yellowD);}
+ addCyl(bg,0.06,3.5,M.yellowD,0,-0.1,-0.06,'x',12);for(const x of [-1.25,-0.42,0.42,1.25])addBeam(bg,V3(x,-0.46,0.03),V3(x,0.06,-0.03),0.06,0.07,M.yellowD);
+ GR.heap=shade(new THREE.Mesh(heapGeo,M.dirt));GR.heap.position.set(0,-0.58,0.4);GR.heap.visible=false;bg.add(GR.heap);
+ for(const s of [1,-1])GR.cyl.push(hydraulic(g,g,V3(s*0.42,1.98,0.35),ci,V3(s*0.75,0.05,0.12),0.07));
+ hydraulic(ci,ci,V3(-0.75,0.0,-0.2),bg,V3(0.55,0.0,-0.08),0.045);
+ for(let i=0;i<=12;i++)GR.pts.push(V3(-1.82+i*3.64/12,-0.58,0.2));
  GR.fp=fpG;GR.stack=stackG;
- GR.tp=[];for(const p of [V3(-1.85,-0.5,0.2),V3(1.85,-0.5,0.2),V3(0,-0.5,0.2),V3(-1.85,0.15,0.1),V3(1.85,0.15,0.1)])GR.tp.push([bg,p]);
- for(const p of [V3(1.4,0.7,4.3),V3(-1.4,0.7,4.3),V3(0,1.2,4.85),V3(0,1.9,2.6),V3(1.35,0.8,-2.35),V3(-1.35,0.8,-2.35),V3(1.35,0.8,-3.85),V3(-1.35,0.8,-3.85),V3(0.8,3.1,-0.35),V3(-0.8,3.1,-0.35),V3(0.8,3.1,-1.95),V3(-0.8,3.1,-1.95),V3(0.8,1.3,-4.75),V3(-0.8,1.3,-4.75),V3(0.75,2.0,-3.5),V3(-0.75,2.0,-3.5)])GR.tp.push([g,p]);
+ GR.tp=[];for(const p of [V3(-1.85,-0.55,0.2),V3(1.85,-0.55,0.2),V3(0,-0.55,0.2),V3(-1.85,0.06,0.08),V3(1.85,0.06,0.08)])GR.tp.push([bg,p]);
+ for(const p of [V3(1.4,0.7,ZF),V3(-1.4,0.7,ZF),V3(0,1.2,ZF+0.7),V3(0,2.0,1.6),V3(1.35,0.8,ZP+0.75),V3(-1.35,0.8,ZP+0.75),V3(1.35,0.8,ZP-0.75),V3(-1.35,0.8,ZP-0.75),V3(0.8,3.25,-0.62),V3(-0.8,3.25,-0.62),V3(0.8,3.25,-2.2),V3(-0.8,3.25,-2.2),V3(0.85,1.3,-5.3),V3(-0.85,1.3,-5.3),V3(0.75,2.0,-3.8),V3(-0.75,2.0,-3.8)])GR.tp.push([g,p]);
  g.traverse(o=>o.layers.enable(1));}
 function grSet(){GR.ci.rotation.y=GR.ang;GR.ci.position.y=0.62+GR.h;GR.bg.position.x=GR.shift;for(const t of GR.front)t.pivot.rotation.y=MV.steer;GR.g.updateMatrixWorld(true);}
-{fitCyl(GR.cyl,v=>{GR.h=v;grSet();},-0.35,0.55);GR.h=0.15;grSet();}
+{fitCyl(GR.cyl,v=>{GR.h=v;grSet();},-0.35,0.55);GR.h=0.12;grSet();}
+// apoio da patrola: a altura da lâmina vem do eixo da frente e do pivô do tandem (a lâmina sobe só 42% do que a roda da frente sobe)
+function graderPose(){const g=GR.g,c=Math.cos(MV.yaw),s=Math.sin(MV.yaw);
+ const hw=(lx,lz)=>getH(MV.x+c*lx+s*lz,MV.z-s*lx+c*lz);
+ const tL=[hw(1.08,GR_ZP+0.75),hw(1.08,GR_ZP-0.75)],tR=[hw(-1.08,GR_ZP+0.75),hw(-1.08,GR_ZP-0.75)];
+ const hTL=(tL[0]+tL[1])/2,hTR=(tR[0]+tR[1])/2,hT=(hTL+hTR)/2,hF=(hw(1.12,GR_ZF)+hw(-1.12,GR_ZF))/2;
+ MV.pitch=Math.atan2(hT-hF,GR_ZF-GR_ZP);MV.roll=Math.atan2(hTL-hTR,2.16);MV.y=hT+(hF-hT)*GR_K;
+ g.position.set(MV.x,MV.y,MV.z);g.rotation.set(MV.pitch,MV.yaw,MV.roll,'YXZ');
+ for(const [tg,sd] of GR.tand){const t=sd>0?tL:tR;tg.rotation.x=-Math.atan2(t[0]-t[1],1.5)-MV.pitch;tg.position.y=0.66+((sd>0?hTL:hTR)-hT)*0.5;}
+ g.updateMatrixWorld(true);}
 
 // ===================== RETROESCAVADEIRA =====================
 const RT={g:new THREE.Group(),back:false,stab:0,la:-0.05,lb:0.25,sw:0,bb:1.05,bs:-0.55,bk:-1.1,L:{load:0,cap:1.0,r:0.26,hold:true},bload:0,bcap:0.22,wheels:[],front:[],cyl:[],lpts:[]};
@@ -2151,7 +2172,7 @@ const RT_TIP=V3(0,-0.55,-0.45);
 // ===================== lógica comum das máquinas novas =====================
 const MDEF={
  trator:{tipR:0.66,tipP:0.76,o:DZ,Lf:1.7,Lb:1.7,W:1.0,vmax:2.3,skid:true,turn:0.62,marks:[[0.98,0,0.56,3.4,1],[-0.98,0,0.56,3.4,1]],S:1.2,F:'drive',stab:0.62},
- patrol:{tipR:0.52,tipP:0.7,o:GR,Lf:4.3,Lb:3.1,W:1.08,vmax:4.2,wb:6.65,steerMax:0.62,marks:[[1.12,4.3,0.4,0.5],[-1.12,4.3,0.4,0.5],[1.08,-2.35,0.46,0.5],[-1.08,-2.35,0.46,0.5],[1.08,-3.85,0.46,0.5],[-1.08,-3.85,0.46,0.5]],S:1.0,stab:0.55},
+ patrol:{tipR:0.52,tipP:0.7,o:GR,Lf:3.6,Lb:2.6,W:1.08,vmax:4.2,wb:6.2,steerMax:0.62,marks:[[1.12,3.6,0.4,0.5],[-1.12,3.6,0.4,0.5],[1.08,-1.85,0.46,0.5],[-1.08,-1.85,0.46,0.5],[1.08,-3.35,0.46,0.5],[-1.08,-3.35,0.46,0.5]],S:1.0,stab:0.55},
  retro:{tipR:0.5,tipP:0.7,o:RT,Lf:1.45,Lb:1.0,W:1.0,vmax:3.4,wb:2.4,steerMax:0.6,marks:[[1.0,-0.95,0.5,0.5],[-1.0,-0.95,0.5,0.5],[0.98,1.45,0.36,0.5],[-0.98,1.45,0.36,0.5]],S:0.8,stab:0.5}};
 function machActive(){return MACH!=='escavadeira'?MDEF[MACH]:null;}
 function applyMach(key,quiet){MACH=key;try{localStorage.setItem('escav_mach',key);}catch(_){}
@@ -2273,7 +2294,7 @@ function stampMach(dt){const D=machActive();MV.odo=(MV.odo||0)+MV.v*dt;if(Math.a
   else{const sc=t[2]/32;chevPat.setTransform(new DOMMatrix([sc,0,0,sc,-t[2]/2,-((MV.odo||0)%(20*sc))]));tctx.fillStyle=chevPat;tctx.fillRect(-t[2]/2,-t[3]/2,t[2],t[3]);}
   if(rnd()<Math.abs(MV.v)*0.5*partMul)puff(cx+(rnd()-.5)*0.5,getH(cx,cz)+0.25,cz+(rnd()-.5)*0.5,(rnd()-.5)*0.6,0.35+rnd()*0.4,(rnd()-.5)*0.6,2.6,0.6,3.2,0.38,DUSTC);}
  tctx.setTransform(1,0,0,1,0,0);trkDirty=true;}
-const CRUSH={trator:[1.3,1.9,0],patrol:[1.4,4.6,0.2],retro:[1.3,2.4,0.2]};
+const CRUSH={trator:[1.3,1.9,0],patrol:[1.4,4.6,-0.9],retro:[1.3,2.4,0.2]};
 function machUpdate(dt){clock+=dt;simDt=dt;const I=readInput();const r=machStep(dt,I);
  flushTerrain();updTruck(dt);stampTires();stampMach(dt);
  if(trkDirty&&(++trkFrame%2===0)){trkTex.needsUpdate=true;trkDirty=false;}
@@ -2377,7 +2398,7 @@ function easyExc(I){if(Math.abs(I.stick)<0.03&&Math.abs(I.boom)<0.03)return;
  I.boom=ib;I.stick=is;I.bucket=clamp(I.bucket+(ib*0.5-is*0.7)/1.15,-1,1);}
 // ---- trator e patrola: lâmina automática segue o nível da obra (como o nivelamento por GPS das máquinas de verdade)
 function bladeTarget(x,z){const g=getH(x,z),t=mission&&mission.tgt?mission.tgt(x,z):null;if(t==null)return g-EASY_CUT;return Math.max(t,g-0.28);}
-function easyBlade(I,dt,obj,pts){EASY_CUT=clamp(EASY_CUT-I.boom*0.25*dt,-0.25,0.7);
+function easyBlade(I,dt,obj,pts){EASY_CUT=clamp(EASY_CUT-I.boom*0.2*dt,-0.25,0.4);
  _mq.copy(pts[(pts.length/2)|0]);obj.localToWorld(_mq);const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw);const tg=bladeTarget(_mq.x+fx*0.4,_mq.z+fz*0.4);
  I.boom=clamp((tg-_mq.y)*5,-1,1);}
 // ---- seta e anel amarelos mostrando onde ir
