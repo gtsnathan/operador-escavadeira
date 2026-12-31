@@ -58,6 +58,12 @@ kbd{display:inline-block;background:#2a2a2a;border:1px solid #555;border-bottom-
 .joy .lbl{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:12px;letter-spacing:.06em;opacity:.8;text-transform:uppercase;white-space:nowrap}
 #jsL{left:22px}#jsR{right:22px}
 #btnMode{display:none}
+.joy .jd{position:absolute;font:700 10.5px 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#ffe9a8;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;pointer-events:none}
+.joy .dt{left:50%;top:5px;transform:translateX(-50%)}.joy .db{left:50%;bottom:5px;transform:translateX(-50%)}.joy .dl{left:4px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:center}.joy .dr{right:4px;top:50%;transform:translateY(-50%) rotate(90deg)}
+#coach{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);max-width:min(560px,52vw);background:rgba(16,16,16,.86);border:2px solid var(--y);border-radius:6px;padding:8px 14px;font-size:17px;line-height:1.3;display:none;z-index:4;pointer-events:none;text-align:center}
+#coach b{color:var(--y)}#coach .ct{display:block;font-size:11px;letter-spacing:.14em;color:#9fd87a;font-weight:800;margin-bottom:2px}
+body.touch #coach{bottom:14px;font-size:15px;max-width:44vw}
+body.touch #hStatus,body.touch #perfRow{display:none}
 body.touch .joy,body.touch #btnMode{display:block}
 body.touch #hint{display:none}
 #hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:14px;opacity:.75;background:var(--panel);padding:5px 12px;border-radius:3px;white-space:nowrap;pointer-events:none}
@@ -99,12 +105,12 @@ body.touch #hint{display:none}
  <div class="bar"><label><span>Estabilidade</span><span id="tStab">Boa</span></label><div class="t"><i id="bStab" style="width:100%"></i></div></div>
  <div class="bar" id="truckBar"><label><span>Caminhão</span><span id="tTruck">0.0 / 6 m³</span></label><div class="t"><i id="bTruck"></i></div></div>
  <div id="hStatus"></div>
- <div class="row" style="font-size:12px;opacity:.7;margin-top:4px"><span>Desempenho (meta 30)</span><span id="fps">30 FPS</span></div>
+ <div class="row" id="perfRow" style="font-size:12px;opacity:.7;margin-top:4px"><span>Desempenho (meta 30)</span><span id="fps">30 FPS</span></div>
 </div>
 
 <div id="tr">
  <button class="btn" id="btnMenu">Missões</button>
- <button class="btn" id="btnMode">Modo: Operar</button>
+ <button class="btn" id="btnMode">ANDAR</button>
  <button class="btn" id="btnCam">1ª pessoa</button>
  <button class="btn" id="btnTime">Fim de tarde</button>
  <button class="btn" id="btnLight">Faróis</button>
@@ -145,13 +151,16 @@ body.touch #hint{display:none}
 <div id="toast"></div>
 <div id="hint">C câmera · T hora · F faróis · G gráficos · H ajuda</div>
 
-<div class="joy" id="jsL"><div class="knob"></div><div class="lbl" id="lblL">Giro · Braço</div></div>
-<div class="joy" id="jsR"><div class="knob"></div><div class="lbl">Lança · Concha</div></div>
+<div class="joy" id="jsL"><span class="jd dt"></span><span class="jd db"></span><span class="jd dl"></span><span class="jd dr"></span><div class="knob"></div><div class="lbl" id="lblL">Giro · Braço</div></div>
+<div class="joy" id="jsR"><span class="jd dt"></span><span class="jd db"></span><span class="jd dl"></span><span class="jd dr"></span><div class="knob"></div><div class="lbl">Lança · Concha</div></div>
+<div id="coach"></div>
 
 <div class="ov" id="start">
  <div class="card"><div class="stripe"></div><div class="in">
   <h2>Operador de <em>Escavadeira</em></h2>
   <p>Escolha a máquina e a missão. Jogue de dentro da cabine (1ª pessoa) ou de fora (3ª pessoa), no toque, teclado ou controle (PS5, Xbox ou Bluetooth).</p>
+  <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Controle</div>
+  <div id="easyChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><button class="chip" data-k="1"><b>Fácil</b>&nbsp;<span style="opacity:.7">ajuda, seta e automático</span></button><button class="chip" data-k="0"><b>Normal</b>&nbsp;<span style="opacity:.7">tudo manual</span></button></div>
   <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Máquina</div>
   <div id="machChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
   <div id="modelRow"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px">Tamanho da escavadeira</div>
@@ -1630,7 +1639,7 @@ function makeJoy(el){const knob=el.querySelector('.knob');const J={x:0,y:0,id:nu
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);return J;}
 const JL=makeJoy($('jsL')),JR=makeJoy($('jsR'));
 let driveMode=false;
-$('btnMode').onclick=()=>{driveMode=!driveMode;$('btnMode').textContent='Modo: '+(driveMode?'Dirigir':'Operar');$('btnMode').classList.toggle('on',driveMode);$('lblL').textContent=driveMode?'Andar · Virar':'Giro · Braço';};
+$('btnMode').onclick=()=>{driveMode=!driveMode;$('btnMode').textContent=driveMode?'BRAÇO':'ANDAR';$('btnMode').classList.toggle('on',driveMode);if(typeof updJoyLabels==='function')updJoyLabels();};
 // ---- controle (PS5 DualSense, PS4, Xbox ou qualquer controle Bluetooth no mapeamento padrão)
 const pad={gp:null,prev:[],held:[],edge:[],navT:0};
 function pollPad(){let gp=null;try{const gps=navigator.getGamepads?navigator.getGamepads():[];for(const g of gps)if(g&&g.connected){gp=g;break;}}catch(_){}
@@ -1774,7 +1783,7 @@ function update(dt){
   if(rnd()<0.4)puff(st.x+(rnd()-.5)*3,getH(st.x,st.z)+0.3,st.z+(rnd()-.5)*3,(rnd()-.5)*1.5,0.6+rnd(),(rnd()-.5)*1.5,2.6,0.8,3.5,0.4,DUSTC);
   if(clock-DYN.capT>3&&!DYN.shown){DYN.shown=true;showFail('A escavadeira tombou. Com a máquina inclinada, não gire a concha cheia e esticada para o lado de baixo. Trabalhe de frente para a ladeira e com o braço recolhido.');}return;}
  clock+=dt;
- const I=readInput();
+ const I=readInput();if(EASY)easyExc(I);
  hydStep(I,dt);
  // chassi: balanço e tombamento; a concha apoiada no chão segura a máquina
  {const k0={...DYN},m0=measure().all;dynStep(dt);placeExc();setJoints();const m1=measure().all;
@@ -2151,7 +2160,7 @@ function applyMach(key,quiet){MACH=key;try{localStorage.setItem('escav_mach',key
  document.querySelectorAll('#machChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===key));
  const mr=$('modelRow');if(mr)mr.style.display=key==='escavadeira'?'':'none';
  const lb=$('lblLoad');if(lb)lb.textContent=key==='trator'||key==='patrol'?'Lâmina':key==='retro'?'Concha / pá':'Concha';
- camInit=false;if(!quiet){const m=MACHS.find(x=>x.key===key);toast(m.name+': '+m.desc,4200);}
+ camInit=false;if(typeof updJoyLabels==='function'){updJoyLabels();buildHelp();}if(!quiet){const m=MACHS.find(x=>x.key===key);toast(m.name+': '+m.desc,4200);}
  machReset(mission&&mission.start);}
 function machReset(sp){const s=sp||{x:0,z:0,yaw:0};Object.assign(MV,{x:s.x,z:s.z,yaw:s.yaw,v:0,w:0,steer:0,cap:null,svx:0,svz:0});
  DZ.lift=0.12;DZ.pitch=0;DZ.rip=0;DZ.B.load=0;GR.h=0.15;GR.ang=0.45;GR.shift=0;GR.B.load=0;
@@ -2182,6 +2191,7 @@ function capStep(dt){const D=machActive(),C=MV.cap,g=D.o.g;C.t+=dt;C.w+=7.5*dt;C
 let tipWarn=0;
 function machStep(dt,I){const D=machActive(),O=D.o;let dirt=0,arm=0;
  if(MV.cap){capStep(dt);return {dirt:0,arm:0,drv:0};}
+ if(EASY&&MACH==='trator')easyBlade(I,dt,DZ.bl,DZ.pts);else if(EASY&&MACH==='patrol')easyBlade(I,dt,GR.bg,GR.pts);
  const px=MV.x,pz=MV.z,pyaw=MV.yaw,pv=MV.v;let res=0;
  // ---- comandos dos implementos (curso limitado e amortecido no fim)
  const j0=MACH==='trator'?[DZ.lift,DZ.pitch,DZ.rip]:MACH==='patrol'?[GR.h,GR.ang,GR.shift]:[RT.la,RT.lb,RT.sw,RT.bb,RT.bs,RT.bk,RT.stab];
@@ -2340,6 +2350,133 @@ function crushRect(cx,cz,yaw,W,L){const c=Math.cos(yaw),s=Math.sin(yaw);let n=0;
  if(n)clDirty=true;return n;}
 function crushNear(x,z,r){let n=0;for(let i=0;i<CLN;i++){if(CL.st[i]!==2)continue;const dx=CL.x[i]-x,dz=CL.z[i]-z;if(dx*dx+dz*dz<r*r){CL.st[i]=0;clodIM.setMatrixAt(i,_z4);n++;}}if(n)clDirty=true;return n;}
 
+// =====================================================================
+// Modo fácil: braço por "ponta da concha", lâmina automática (nivelamento), seta guia, instrutor e rótulos nos comandos
+// =====================================================================
+let EASY=true;try{const v=localStorage.getItem('escav_easy');if(v!==null)EASY=v==='1';}catch(_){}
+let lastDev=isTouch?'touch':'kb';
+addEventListener('keydown',()=>{lastDev='kb';},true);
+let EASY_CUT=0.04;
+// nome do comando no aparelho que a pessoa está usando
+const CTLS={
+ touch:{reach_out:'esquerdo ↑',reach_in:'esquerdo ↓',tip_up:'direito ↑',tip_down:'direito ↓',swing:'esquerdo ← →',curl:'direito ←',dump:'direito →',drive:'esquerdo (no modo ANDAR)',turn:'esquerdo ← →',blade_up:'direito ↑',blade_down:'direito ↓',blade_rot:'direito ← →',dump_pa:'direito →',act:'RETRO (amarelo)',mode:'botão ANDAR / BRAÇO'},
+ kb:{reach_out:'L',reach_in:'J',tip_up:'I',tip_down:'K',swing:'Q / E',curl:'U',dump:'O',drive:'W / S e A / D',turn:'A / D',blade_up:'I',blade_down:'K',blade_rot:'Q / E',dump_pa:'O',act:'P',mode:''},
+ pad:{reach_out:'analógico esq. ↑',reach_in:'analógico esq. ↓',tip_up:'analógico dir. ↑',tip_down:'analógico dir. ↓',swing:'analógico esq. ← →',curl:'analógico dir. ←',dump:'analógico dir. →',drive:'R2 / L2 (andar) e R1 / L1 (virar)',turn:'R1 / L1',blade_up:'analógico dir. ↑',blade_down:'analógico dir. ↓',blade_rot:'analógico dir. ← →',dump_pa:'analógico dir. →',act:'✕',mode:''}};
+function ctl(k){const d=pad.gp?'pad':lastDev;return '<b>'+(CTLS[d][k]||k)+'</b>';}
+// ---- escavadeira: o esquerdo leva a concha para longe/perto e o direito sobe/desce; a concha se mantém nivelada sozinha
+const _ezA=new THREE.Vector3(),_ezB=new THREE.Vector3();
+function tipLoc(o){tipObj.getWorldPosition(o);upper.worldToLocal(o);return o;}
+function easyExc(I){if(Math.abs(I.stick)<0.03&&Math.abs(I.boom)<0.03)return;
+ const vr=-I.stick*1.7,vy=I.boom*1.35,b0=st.boom,s0=st.stick;tipLoc(_ezA);const r0=_ezA.z,y0=_ezA.y;
+ st.boom=b0+0.01;setJoints();tipLoc(_ezB);const drb=(_ezB.z-r0)/0.01,dyb=(_ezB.y-y0)/0.01;
+ st.boom=b0;st.stick=s0+0.01;setJoints();tipLoc(_ezB);const drs=(_ezB.z-r0)/0.01,dys=(_ezB.y-y0)/0.01;st.stick=s0;setJoints();
+ const det=drb*dys-drs*dyb;if(Math.abs(det)<1e-3)return;
+ let ib=(dys*vr-drs*vy)/det/(0.5*ARMSPD),is=(-dyb*vr+drb*vy)/det/(0.7*ARMSPD);const m=Math.max(1,Math.abs(ib),Math.abs(is));ib/=m;is/=m;
+ // limites do curso: não força contra o fim
+ if((st.boom>=LIM.boom[1]-0.01&&ib>0)||(st.boom<=LIM.boom[0]+0.01&&ib<0))ib=0;if((st.stick>=LIM.stick[1]-0.01&&is>0)||(st.stick<=LIM.stick[0]+0.01&&is<0))is=0;
+ I.boom=ib;I.stick=is;I.bucket=clamp(I.bucket+(ib*0.5-is*0.7)/1.15,-1,1);}
+// ---- trator e patrola: lâmina automática segue o nível da obra (como o nivelamento por GPS das máquinas de verdade)
+function bladeTarget(x,z){const g=getH(x,z),t=mission&&mission.tgt?mission.tgt(x,z):null;if(t==null)return g-EASY_CUT;return Math.max(t,g-0.28);}
+function easyBlade(I,dt,obj,pts){EASY_CUT=clamp(EASY_CUT-I.boom*0.25*dt,-0.25,0.7);
+ _mq.copy(pts[(pts.length/2)|0]);obj.localToWorld(_mq);const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw);const tg=bladeTarget(_mq.x+fx*0.4,_mq.z+fz*0.4);
+ I.boom=clamp((tg-_mq.y)*5,-1,1);}
+// ---- seta e anel amarelos mostrando onde ir
+const guideG=new THREE.Group();scene.add(guideG);guideG.visible=false;
+const gMat=new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.25,0.2),toneMapped:false,transparent:true,opacity:0.92,depthWrite:false});
+{const c=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.95,4),gMat);c.rotation.x=Math.PI;c.position.y=0;guideG.add(c);guideG.userData.cone=c;
+ const r=new THREE.Mesh(new THREE.RingGeometry(0.85,1.08,40),gMat);r.rotation.x=-Math.PI/2;guideG.add(r);guideG.userData.ring=r;}
+let guideT=0,guideP=null,coachTxt='',coachT=0;
+function nearestUndone(){let best=1e9,bk=-1;for(let i=0;i<mCells.length;i+=3){const k=mCells[i];if(mission.done(k))continue;const [x,z]=cxz(k),d=(x-POSE.x)**2+(z-POSE.z)**2;if(d<best){best=d;bk=k;}}return bk;}
+function pilePeak(){let best=-9,bx=0,bz=13;for(let i=8;i<N-8;i+=3)for(let j=8;j<N-8;j+=3){const k=i*V+j,[x,z]=cxz(k);if(Math.abs(x-TRUCK_X)<4||Math.hypot(x-POND.x,z-POND.z)<POND.r+1)continue;if(H[k]>best){best=H[k];bx=x;bz=z;}}return [bx,bz,best];}
+function tipAbove(){measure();return tip.y-getH(tip.x,tip.z);}
+function loadFrac(){const r=machHud();return r[0]/r[1];}
+// dica do que fazer agora, conforme a máquina e a missão
+function coachHint(){const m=mission.id,ex=MACH==='escavadeira',lf=loadFrac();
+ if(TRAIN.on)return null;
+ if((m==='carga')&&(ex||MACH==='retro')){
+  if(ex){if(st.load<CAP*0.6){const p=pilePeak(),d=Math.hypot(p[0]-st.x,p[1]-st.z);guideP=[p[0],p[1]];
+    if(d>9)return `Chegue perto do monte (seta amarela): ${ctl('drive')}`+(isTouch&&!driveMode?' — aperte ANDAR':'');
+    return tipAbove()>0.5?`Abaixe a concha no monte: ${ctl('tip_down')}`:`Encha a concha: puxe para perto ${ctl('reach_in')} e feche ${ctl('curl')}`;}
+   _p.set(0,2.4,-0.65);truckG.localToWorld(_p);guideP=[_p.x,_p.z];measure();_cl.copy(tip).applyMatrix4(truckInv);
+   if(Math.abs(_cl.x)<1.3&&_cl.z>-3.3&&_cl.z<2&&tip.y>2.6)return `Em cima da caçamba! Abra a concha: ${ctl('dump')}`;
+   return tipAbove()<2.5?`Concha cheia: levante ${ctl('tip_up')}`:`Gire até o caminhão (seta): ${ctl('swing')}`;}
+  else{if(RT.L.load<0.6&&!RT.back){const p=pilePeak();guideP=[p[0],p[1]];return RT.la>0.12?`Abaixe a pá até o chão ${ctl('blade_down')} e ande contra o monte`:`Ande contra o monte para encher a pá: ${ctl('drive')}`;}
+   _p.set(0,2.4,-0.65);truckG.localToWorld(_p);guideP=[_p.x,_p.z];return RT.la<0.8?`Levante a pá bem alto ${ctl('blade_up')} e vá até o caminhão`:`Encoste no caminhão e vire a pá para despejar ${ctl('dump_pa')}`;}}
+ if((m==='tocos'||m==='eucalipto')&&ex){let best=1e9,s0=null;for(const s of stumps)if(s.state==='in'){const d=Math.hypot(s.x-st.x,s.z-st.z);if(d<best){best=d;s0=s;}}
+  if(!s0)return null;guideP=[s0.x,s0.z];measure();const dt2=Math.hypot(tip.x-s0.x,tip.z-s0.z);
+  if(best>8)return `Chegue perto do toco marcado: ${ctl('drive')}`+(isTouch&&!driveMode?' — aperte ANDAR':'');
+  if(dt2>s0.r+1.2)return `Leve a concha até o toco: gire ${ctl('swing')} e alcance ${ctl('reach_out')}/${ctl('reach_in')}`;
+  if(tipAbove()>0.1)return `Encoste os dentes no chão ao lado do toco: ${ctl('tip_down')}`;
+  return `Agora force: feche a concha ${ctl('curl')} ou suba ${ctl('tip_up')}`;}
+ if(m==='cano'&&ex){const h=pipes.find(p=>p.state==='hook');if(!h){const p=pipes.find(p=>p.state!=='placed');if(!p)return null;guideP=[p.pos.x,p.pos.z];return `Encoste a concha no tubo e aperte ${ctl('act')}`;}
+  const fs=SLOTS.find(x=>!pipes.some(p=>p.state==='placed'&&Math.abs(p.pos.x-x)<0.6));guideP=[fs!=null?fs:0,TR.z];return 'Leve o tubo até a bandeira azul e solte no fundo da vala ('+ctl('act')+')';}
+ if(mCells.length){const k=nearestUndone();if(k<0)return null;const [x,z]=cxz(k);guideP=[x,z];
+  const d=Math.hypot(x-POSE.x,z-POSE.z);const blade=MACH==='trator'||MACH==='patrol';
+  if(blade)return d>8?`Vá até a parte laranja (seta): ${ctl('drive')}`:`A lâmina automática segue o nível. Ande devagar por cima do laranja. Corte: ${(EASY_CUT*100).toFixed(0)} cm (${ctl('blade_up')} menos / ${ctl('blade_down')} mais)`;
+  if(ex){if(d>9)return `Chegue perto da parte laranja (seta): ${ctl('drive')}`+(isTouch&&!driveMode?' — aperte ANDAR':'');
+   return st.load>=CAP*0.9?`Concha cheia: levante ${ctl('tip_up')}, gire ${ctl('swing')} para fora das cordas e abra ${ctl('dump')}`:`Cave no laranja: desça ${ctl('tip_down')}, puxe ${ctl('reach_in')} e feche ${ctl('curl')}`;}
+  return `Trabalhe na parte laranja (seta) até ficar verde`;}
+ return null;}
+function updGuide(dt){guideT-=dt;coachT-=dt;
+ if(!EASY||!started||done){guideG.visible=false;$('coach').style.display='none';return;}
+ if(coachT<=0){coachT=0.35;guideP=null;let t=TRAIN.on?trainStep():coachHint();coachTxt=t||'';
+  const c=$('coach');if(coachTxt){c.innerHTML=(TRAIN.on?'<span class="ct">TREINO '+Math.min(TRAIN.i+1,TRAIN.steps.length)+'/'+TRAIN.steps.length+'</span>':'<span class="ct">PRÓXIMO PASSO</span>')+coachTxt;c.style.display='block';}else c.style.display='none';}
+ if(guideP){guideG.visible=true;const y=getH(guideP[0],guideP[1]);guideG.position.set(guideP[0],y+0.05,guideP[1]);const b=Math.sin(clock*4)*0.25;guideG.userData.cone.position.y=3.0+b;guideG.userData.cone.rotation.y+=dt*2;guideG.userData.ring.scale.setScalar(1+0.12*Math.sin(clock*5));}
+ else guideG.visible=false;}
+// ---- treino guiado (missão de iniciante para cada máquina)
+const TRAIN={on:false,i:0,steps:[],ref:{}};
+function trainSetup(){TRAIN.on=true;TRAIN.i=0;const R=TRAIN.ref;syncPose();const ex0=MACH==='escavadeira';R.x=ex0?st.x:MV.x;R.z=ex0?st.z:MV.z;R.yaw=MACH==='escavadeira'?st.yaw:MV.yaw;R.sw=st.swing;R.dist=0;
+ const ex=MACH==='escavadeira',far=()=>Math.hypot((ex?st.x:MV.x)-R.x,(ex?st.z:MV.z)-R.z);
+ if(ex)TRAIN.steps=[
+  {t:()=>`Abaixe a concha até o chão: ${ctl('tip_down')}`,ok:()=>tipAbove()<0.45,g:()=>null},
+  {t:()=>`Encha a concha: puxe para perto ${ctl('reach_in')} e feche ${ctl('curl')}. Se não alcançar a terra, leve a concha para longe ${ctl('reach_out')}`,ok:()=>st.load>CAP*0.35},
+  {t:()=>`Levante a concha: ${ctl('tip_up')}`,ok:()=>tipAbove()>2.0},
+  {t:()=>`Gire a cabine para o lado: ${ctl('swing')}`,ok:()=>Math.abs(st.swing-R.sw)>1.0},
+  {t:()=>`Despeje: abra a concha ${ctl('dump')}`,ok:()=>st.load<0.05},
+  {t:()=>`Agora ande com a máquina: ${ctl('drive')}`+(isTouch?' — aperte o botão ANDAR antes':''),ok:()=>far()>4}];
+ else if(MACH==='trator')TRAIN.steps=[
+  {t:()=>`Ande para frente: ${ctl('drive')}`,ok:()=>far()>3},
+  {t:()=>`Vire a máquina no lugar: ${ctl('turn')}`,ok:()=>Math.abs(MV.yaw-R.yaw)>1.0},
+  {t:()=>`No modo fácil a lâmina desce sozinha até o chão. Ande em terreno plano empurrando a terra até a lâmina encher (se travar no monte, dê ré)`,ok:()=>DZ.B.load>0.6},
+  {t:()=>`Levante a lâmina para soltar a terra: segure ${ctl('blade_up')}`,ok:()=>DZ.B.load<0.2}];
+ else if(MACH==='patrol')TRAIN.steps=[
+  {t:()=>`Ande para frente: ${ctl('drive')}`,ok:()=>far()>4},
+  {t:()=>`Gire a lâmina: ${ctl('blade_rot')}`,ok:()=>Math.abs(GR.ang-0.45)>0.35},
+  {t:()=>`Ande com a lâmina no chão: a terra corre pela lâmina e sai pela ponta`,ok:()=>far()>14}];
+ else TRAIN.steps=[
+  {t:()=>`Ande para frente: ${ctl('drive')}`,ok:()=>far()>3},
+  {t:()=>`Abaixe a pá até o chão: ${ctl('blade_down')}`,ok:()=>RT.la<0.03},
+  {t:()=>`Ande contra o monte para encher a pá (seta)`,ok:()=>RT.L.load>0.5,g:()=>{const p=pilePeak();return [p[0],p[1]];}},
+  {t:()=>`Levante a pá ${ctl('blade_up')} e vire para despejar ${ctl('dump_pa')}`,ok:()=>RT.L.load<0.1},
+  {t:()=>`Troque para o braço de trás: ${ctl('act')}`,ok:()=>RT.back},
+  {t:()=>`Cave atrás: desça a lança ${ctl('tip_down')} e puxe o braço ${ctl('reach_in')} fechando a concha ${ctl('curl')}`,ok:()=>RT.bload>0.08}];}
+function trainStep(){const S=TRAIN.steps[TRAIN.i];if(!S)return 'Treino concluído! Agora escolha uma missão de verdade no menu.';
+ if(S.ok()){TRAIN.i++;rumble(0.4,0.4,150);toast(TRAIN.i>=TRAIN.steps.length?'Treino concluído!':'Boa! Próximo passo.',1500);return trainStep();}
+ if(S.g)guideP=S.g();return S.t();}
+// ---- rótulos nos joysticks (o que cada direção faz)
+function updJoyLabels(){const set=(id,t,b,l,r,name)=>{const e=$(id);if(!e)return;const q=s=>e.querySelector(s);q('.dt').textContent=t;q('.db').textContent=b;q('.dl').textContent=l;q('.dr').textContent=r;q('.lbl').textContent=name;};
+ const arm=MACH==='escavadeira'||(MACH==='retro'&&RT.back);
+ if(arm&&!driveMode){if(EASY&&MACH==='escavadeira')set('jsL','concha longe','concha perto','gira','gira','Giro · alcance');else set('jsL','braço p/ fora','braço p/ dentro','gira','gira','Giro · braço');}
+ else set('jsL','frente','ré','esq.','dir.','Andar');
+ if(MACH==='escavadeira'||(MACH==='retro'&&RT.back)){if(EASY&&MACH==='escavadeira')set('jsR','concha sobe','concha desce','fecha','abre','Altura · concha');else set('jsR','lança sobe','lança desce','fecha','abre','Lança · concha');}
+ else if(MACH==='trator')set('jsR',EASY?'corta menos':'lâmina sobe',EASY?'corta mais':'lâmina desce','inclina','inclina','Lâmina');
+ else if(MACH==='patrol')set('jsR',EASY?'corta menos':'lâmina sobe',EASY?'corta mais':'lâmina desce','gira','gira','Lâmina');
+ else set('jsR','pá sobe','pá desce','fecha','despeja','Pá');
+ const bm=$('btnMode');if(bm){bm.style.display=isTouch&&(MACH==='escavadeira'||(MACH==='retro'&&RT.back))?'':'none';}}
+// ---- ajuda (teclas) conforme a máquina
+function buildHelp(){const T=$('helpKeys');if(!T)return;const row=(k,t)=>`<tr><td>${k}</td><td>${t}</td></tr>`;let h='';
+ h+=row('<kbd>W</kbd><kbd>S</kbd> <kbd>A</kbd><kbd>D</kbd>','Andar e virar');
+ if(MACH==='escavadeira'){h+=row('<kbd>Q</kbd><kbd>E</kbd>','Girar a cabine');
+  if(EASY){h+=row('<kbd>I</kbd><kbd>K</kbd>','Concha sobe / desce (a lança e o braço se ajustam sozinhos)');h+=row('<kbd>L</kbd><kbd>J</kbd>','Concha para longe / para perto');}
+  else{h+=row('<kbd>I</kbd><kbd>K</kbd>','Lança sobe / desce');h+=row('<kbd>J</kbd><kbd>L</kbd>','Braço recolhe / estende');}
+  h+=row('<kbd>U</kbd><kbd>O</kbd>','Concha fecha (cavar) / abre (despejar)');h+=row('<kbd>P</kbd>','Pegar / soltar tubo');}
+ else if(MACH==='trator'){h+=row('<kbd>I</kbd><kbd>K</kbd>',EASY?'Corte menos / mais (lâmina automática)':'Lâmina sobe / desce');h+=row('<kbd>U</kbd><kbd>O</kbd>','Inclinar a lâmina');h+=row('<kbd>J</kbd><kbd>L</kbd>','Escarificador');}
+ else if(MACH==='patrol'){h+=row('<kbd>I</kbd><kbd>K</kbd>',EASY?'Corte menos / mais (lâmina automática)':'Lâmina sobe / desce');h+=row('<kbd>Q</kbd><kbd>E</kbd>','Girar a lâmina');h+=row('<kbd>U</kbd><kbd>O</kbd>','Deslocar a lâmina de lado');}
+ else{h+=row('<kbd>I</kbd><kbd>K</kbd>','Pá (ou lança da retro) sobe / desce');h+=row('<kbd>U</kbd><kbd>O</kbd>','Fecha / despeja');h+=row('<kbd>Q</kbd><kbd>E</kbd> <kbd>J</kbd><kbd>L</kbd>','Retro: girar e braço');h+=row('<kbd>P</kbd>','Trocar pá ⇄ retro');}
+ h+=row('<kbd>C</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>G</kbd>','Câmera · faróis · hora · gráficos');h+=row('<kbd>M</kbd>','Menu de missões');
+ h+=row('Controle','Analógicos fazem o mesmo que os joysticks da tela · R2/L2 andar · R1/L1 virar · ✕ ação');T.innerHTML=h;}
+function applyEasy(v){EASY=v;try{localStorage.setItem('escav_easy',v?'1':'0');}catch(_){}document.querySelectorAll('#easyChips .chip').forEach(c=>c.classList.toggle('on',(c.dataset.k==='1')===v));updJoyLabels();buildHelp();}
+
 // ---- estrada no morro: morro em sino e traçado em espiral subindo com rampa constante
 const HILL={x:4,z:14,h:7,s:9.5};
 const ROAD={pts:[],w:4.2,L:0};
@@ -2367,6 +2504,8 @@ const boxW=(x,z,x0,x1,z0,z1,b)=>Math.min(smooth(x0-b,x0,x),smooth(x1+b,x1,x),smo
 const TR={x0:-4,x1:8,z:7,w:1.0,depth:1.2},ACU={x:-0.5,z:8.5,r:4.6,depth:1.5},RD={x0:-6,x1:8,z0:5.4,z1:8.8,y:0.25},SLOTS=[-2.6,-0.1,2.4];
 const STUMP_POS=[[2.2,6.0],[5.4,7.6],[3.4,10.4],[-1.8,8.8],[6.6,11.0]];
 const MISSIONS=[
+ {id:'treino',lvl:1,machs:['escavadeira','trator','patrol','retro'],name:'Treino: aprender a operar',desc:'Passo a passo com a máquina escolhida: cada comando explicado na tela.',
+  prog:()=>TRAIN.steps.length?TRAIN.i/TRAIN.steps.length:0,obj:()=>`Treino: passo ${Math.min(TRAIN.i+1,TRAIN.steps.length)} de ${TRAIN.steps.length}`,tip:'Siga as instruções da caixa amarela embaixo da tela.'},
  {id:'eucalipto',soil:'red',lvl:1,machs:['escavadeira'],name:'Eucaliptal: arrancar tocos',desc:'Limpe a área para o novo plantio: arranque os 15 tocos de eucalipto, linha por linha.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,-10,10,3,15,2.5);return h*(1-w)+0.08*w;});},
   marks(){for(const z of [5.5,8.5,11.5])staked([[-8.5,z-1.5],[8.5,z-1.5]],true);},
@@ -2395,7 +2534,7 @@ const MISSIONS=[
   zone:(x,z)=>Math.hypot(x-ACU.x,z-ACU.z)<ACU.r-0.3,
   done:k=>{const [x,z]=cxz(k),d=Math.hypot(x-ACU.x,z-ACU.z)/ACU.r,t=Math.max(0.35,ACU.depth*Math.sqrt(Math.max(0,1-d*d)));return HB[k]-H[k]>=t-0.15;},goal:0.85,
   obj:()=>`Açude escavado: ${Math.round(mProg*100)}% (meta 85%)`,tip:'Fundo em forma de bacia: mais fundo no meio. Jogue a terra fora das cordas.'},
- {id:'estrada',lvl:2,machs:['trator','patrol','escavadeira','retro'],name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
+ {id:'estrada',tgt:(x,z)=>x>=RD.x0-0.3&&x<=RD.x1+0.3&&z>=RD.z0-0.3&&z<=RD.z1+0.3?RD.y:null,lvl:2,machs:['trator','patrol','escavadeira','retro'],name:'Fazer estrada',desc:'Nivele a faixa marcada: corte as lombas e aterre os buracos.',noPile:true,
   shape(){shapeTerrain((x,z,h)=>{const w=boxW(x,z,RD.x0-1,RD.x1+1,RD.z0-1,RD.z1+1,2.5);let v=h*(1-w)+RD.y*w;
     const wi=boxW(x,z,RD.x0,RD.x1,RD.z0,RD.z1,1.2);v+=wi*(Math.sin(x*0.9+1)*Math.cos(z*1.3)*0.45+Math.sin(x*0.37-z*0.5)*0.3);
     const dp=Math.hypot(x-1,z-13.5);v+=1.6*Math.exp(-dp*dp/(2*1.6*1.6));return v;});},
@@ -2407,7 +2546,7 @@ const MISSIONS=[
   props(){STUMP_POS.forEach(p=>addStump(p[0],p[1],0.3+rnd()*0.16));},
   prog:()=>stumps.filter(s=>s.state!=='in').length/stumps.length,obj:()=>`Tocos arrancados: ${stumps.filter(s=>s.state!=='in').length} de ${stumps.length}`,
   tip:'Crave os dentes no chão ao lado do toco e feche a concha ou suba a lança até ele soltar.'},
- {id:'morro',soil:'red',lvl:3,machs:['trator','patrol','escavadeira','retro'],name:'Estrada no morro',desc:'Abra a estrada marcada subindo o morro: corte o barranco de cima e aterre o lado de baixo, com rampa suave.',noPile:true,start:{x:-7,z:-5,yaw:0.45},
+ {id:'morro',tgt:(x,z)=>{if(Math.hypot(x-HILL.x,z-HILL.z)>17)return null;const r=roadNear(x,z);return r[0]<=ROAD.w/2+0.3?r[1]:null;},soil:'red',lvl:3,machs:['trator','patrol','escavadeira','retro'],name:'Estrada no morro',desc:'Abra a estrada marcada subindo o morro: corte o barranco de cima e aterre o lado de baixo, com rampa suave.',noPile:true,start:{x:-7,z:-5,yaw:0.45},
   shape(){shapeTerrain((x,z,h)=>h+hillH(x,z));buildRoad();MT.fill(0);
    for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL;if(Math.hypot(x-HILL.x,z-HILL.z)>17)continue;const r=roadNear(x,z);if(r[0]<=ROAD.w/2+0.4)MT[i*V+j]=r[1];}},
   marks(){const A=[],B=[];const P=ROAD.pts;let next=0;for(let i=1;i<P.length;i++){if(P[i].s<next)continue;next=P[i].s+3.6;const a=P[i-1],b=P[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l,o=ROAD.w/2+0.55;
@@ -2421,7 +2560,7 @@ const MISSIONS=[
   zone:(x,z)=>{const t=clamp(((x+14)*20+(z+17)*12)/544,0,1),px=-14+20*t,pz=-17+12*t;return t>0&&t<1&&Math.hypot(x-px,z-pz)<=0.5;},done:k=>HB[k]-H[k]>=0.85,goal:0.85,
   obj:()=>`Vala no fundo: ${Math.round(mProg*100)}% (meta 85%)`,
   tip:'Difícil: a encosta é íngreme. Posicione a máquina de frente para a ladeira, nunca de lado. Concha cheia e esticada para o lado de baixo derruba a escavadeira. Olhe a barra de estabilidade.'},
- {id:'serra',soil:'red',lvl:4,machs:['trator','escavadeira','patrol','retro'],name:'Estrada na serra',desc:'Difícil: 120 m de estrada em zigue-zague subindo a serra, com peral do lado de baixo. Errou a beirada, o trator capota.',noPile:true,start:{x:-23.5,z:0,yaw:Math.PI/2},
+ {id:'serra',tgt:(x,z)=>{const r=serraNear(x,z);return r[0]<=SERRA.w/2+0.3?r[1]:null;},soil:'red',lvl:4,machs:['trator','escavadeira','patrol','retro'],name:'Estrada na serra',desc:'Difícil: 120 m de estrada em zigue-zague subindo a serra, com peral do lado de baixo. Errou a beirada, o trator capota.',noPile:true,start:{x:-23.5,z:0,yaw:Math.PI/2},
   shape(){shapeTerrain((x,z,h)=>h*0.25+serraH(x,z));STRAT.fill(0);const p0=SERRA.pts[0];
    for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,k=i*V+j;const r=serraNear(x,z);if(r[0]<=SERRA.w/2+0.4)STRAT[k]=r[1];
     const dp=Math.hypot(x-(p0.x-4.5),z-p0.z);if(dp<3.6)H[k]=H[k]*smooth(2.4,3.6,dp)+(p0.y)*(1-smooth(2.4,3.6,dp));}
@@ -2444,7 +2583,7 @@ function addPipe(x,z){const g=new THREE.Group();const o=shade(new THREE.Mesh(new
 const _hk=new THREE.Vector3();
 function pipeGround(p){return Math.max(getH(p.pos.x-1.05,p.pos.z),getH(p.pos.x,p.pos.z),getH(p.pos.x+1.05,p.pos.z));}
 function actionPress(){if(!started)return;
- if(MACH==='retro'){RT.back=!RT.back;camInit=false;$('btnAct').textContent=RT.back?'PÁ':'RETRO';toast(RT.back?'Modo RETRO: o banco vira para trás, sapatas descem. Esquerdo = giro e braço, direito = lança e concha.':'Modo PÁ: pá carregadeira. Pode andar.',3600);return;}
+ if(MACH==='retro'){RT.back=!RT.back;camInit=false;setTimeout(updJoyLabels,0);$('btnAct').textContent=RT.back?'PÁ':'RETRO';toast(RT.back?'Modo RETRO: o banco vira para trás, sapatas descem. Esquerdo = giro e braço, direito = lança e concha.':'Modo PÁ: pá carregadeira. Pode andar.',3600);return;}
  if(MACH!=='escavadeira')return;
  if(mission.id!=='cano'){toast('Botão de pegar é usado na missão do cano');return;}
  const hooked=pipes.find(p=>p.state==='hook');if(hooked){hooked.state='fall';hooked.vy=0;chain.visible=false;$('btnAct').textContent='PEGAR';return;}
@@ -2514,6 +2653,7 @@ function setupMission(i){mission=MISSIONS[i];missionIdx=i;
  if(mission.marks)mission.marks();if(mission.props)mission.props();
  resetState();{const sp=mission.start||{x:0,z:0,yaw:0};st.x=sp.x;st.z=sp.z;st.yaw=sp.yaw;followTerrain(0,true);setJoints();machReset(sp);}if(!mission.truck){truck.state='hidden';truckG.visible=false;}
  reseatProps();
+ TRAIN.on=false;if(mission.id==='treino'){trainSetup();}
  mProg=0;$('hMission').textContent=mission.name;$('truckBar').style.display=mission.truck?'':'none';
  $('btnAct').style.display=(isTouch&&((mission.id==='cano'&&MACH==='escavadeira')||MACH==='retro'))?'block':'none';$('btnAct').textContent=MACH==='retro'?'RETRO':'PEGAR';setStatus(mission.tip);}
 function beginPlay(i){$('start').style.display='none';$('win').style.display='none';$('fail').style.display='none';
@@ -2610,7 +2750,7 @@ function loop(now){requestAnimationFrame(loop);
  pollPad();{const ov=menuOverlay();if(pad.gp){if(ov)padMenu(now,ov);else if(started)padGame();}}
  if(isTouch&&innerHeight>innerWidth){lastT=now;return;}
  if(started)update(dt);else{clock+=dt;tpYaw+=dt*0.08;updTruck(0);}
- render(dt);updHUD(dt);
+ render(dt);updHUD(dt);updGuide(dt);
  fpsWin.frames++;adaptFPS(now);}
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();setRes(resScale);});
@@ -2627,7 +2767,9 @@ requestAnimationFrame(loop);
 
 applyModel(modelIdx);
 {const box=$('machChips');MACHS.forEach(m=>{const c=document.createElement('button');c.className='chip';c.dataset.k=m.key;c.title=m.desc;c.innerHTML='<b>'+m.name+'</b>';c.onclick=()=>applyMach(m.key);box.appendChild(c);});}
-applyMach(MACH,true);buildMenu();setupMission(0);
+document.querySelectorAll('#easyChips .chip').forEach(c=>c.onclick=()=>{applyEasy(c.dataset.k==='1');toast(c.dataset.k==='1'?'Controle fácil: a concha vai aonde você aponta, a lâmina se nivela sozinha e a seta mostra o que fazer.':'Controle normal: cada cilindro no seu comando, sem ajuda.',4200);});
+applyMach(MACH,true);applyEasy(EASY);buildMenu();setupMission(0);
+
 
 
 
