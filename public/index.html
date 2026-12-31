@@ -1565,15 +1565,16 @@ function setGrade(){const g=preset.grade,u=gradePass.uniforms;u.uSat.value=g.sat
 const QUAL={
  alta:{name:'Alta',pr:2.0,shadow:4096,soft:true,post:true,bloom:true,blur:true,lens:true,rays:32,streak:0.32,refl:0.5,reflEvery:1,shadowEvery:1,grass:1,parts:1,cube:512,steps:18,cubeEvery:2},
  media:{name:'Média',pr:1.75,shadow:2048,soft:false,post:true,bloom:false,blur:false,lens:true,rays:20,streak:0.26,refl:0.28,reflEvery:2,shadowEvery:2,grass:0.5,parts:0.7,cube:320,steps:12,cubeEvery:3},
- baixa:{name:'Baixa',pr:1.4,shadow:1024,soft:false,post:false,bloom:false,blur:false,lens:false,rays:0,streak:0,refl:0,reflEvery:1,shadowEvery:2,grass:0.2,parts:0.5,cube:224,steps:8,cubeEvery:4}};
-const QORDER=['alta','media','baixa'];
+ baixa:{name:'Baixa',pr:1.4,shadow:1024,soft:false,post:false,bloom:false,blur:false,lens:false,rays:0,streak:0,refl:0,reflEvery:1,shadowEvery:2,grass:0.2,parts:0.5,cube:224,steps:8,cubeEvery:4},
+ minima:{name:'Mínima',pr:1.0,shadow:0,soft:false,post:false,bloom:false,blur:false,lens:false,rays:0,streak:0,refl:0,reflEvery:1,shadowEvery:4,grass:0,parts:0.3,cube:128,steps:6,cubeEvery:8}};
+const QORDER=['alta','media','baixa','minima'];
 const GPU_NAME=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';}catch(_){return '';}})();
 const SOFT_GPU=/swiftshader|llvmpipe|softpipe|basic render|microsoft basic/i.test(GPU_NAME);
 const WEAK_GPU=SOFT_GPU||/intel|uhd|hd graphics|iris|mali|adreno|powervr|vega [0-9] |radeon\(tm\) graphics/i.test(GPU_NAME);
-let qName=isTouch?'media':(SOFT_GPU?'baixa':WEAK_GPU?'media':'alta'),Q=QUAL[qName],resScale=isTouch?0.85:1,resCeil=1,frameNo=0,shadowType=null;
-{const ph=innerHeight*Math.min(window.devicePixelRatio||1,Q.pr);if(!isTouch&&ph>1080)resScale=Math.max(0.55,1080/ph);}
+let qName=isTouch?'media':(SOFT_GPU?'minima':WEAK_GPU?'media':'alta'),Q=QUAL[qName],resScale=isTouch?0.85:1,resCeil=1,frameNo=0,shadowType=null;
+{const ph=innerHeight*Math.min(window.devicePixelRatio||1,Q.pr);if(!isTouch&&ph>1080)resScale=Math.max(0.55,1080/ph);if(SOFT_GPU)resScale=Math.max(0.35,Math.min(1,420/ph));}
 const RES_MIN=0.55;
-function resMin(){if(qName==='baixa')return RES_MIN;const ph=innerHeight*Math.min(window.devicePixelRatio||1,Q.pr);return clamp(520/ph,RES_MIN,1);}
+function resMin(){if(qName==='minima')return 0.35;if(qName==='baixa')return RES_MIN;const ph=innerHeight*Math.min(window.devicePixelRatio||1,Q.pr);return clamp(520/ph,RES_MIN,1);}
 function bufSize(){const pr=renderer.getPixelRatio();return [Math.max(2,Math.floor(innerWidth*pr)),Math.max(2,Math.floor(innerHeight*pr))];}
 function disposeComposer(){if(!composer)return;composer.renderTarget1.dispose();composer.renderTarget2.dispose();
  if(composer.renderTarget1.depthTexture)composer.renderTarget1.depthTexture.dispose();if(composer.renderTarget2.depthTexture)composer.renderTarget2.depthTexture.dispose();
@@ -1601,10 +1602,10 @@ function setRes(scale){resScale=scale;renderer.setPixelRatio(Math.min(window.dev
  dU.uScale.value=h/(2*Math.tan(camera.fov*Math.PI/360));}
 function applyQuality(rebuildWater=true){Q=QUAL[qName];
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,Q.pr)*resScale);renderer.setSize(innerWidth,innerHeight);
- const st2=Q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
+ const st2=Q.shadow===0?-1:Q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;renderer.shadowMap.enabled=Q.shadow>0;
  if(shadowType!==null&&shadowType!==st2){scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);}});}
- shadowType=st2;renderer.shadowMap.type=st2;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
- sun.shadow.mapSize.set(Q.shadow,Q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+ shadowType=st2;if(st2>=0)renderer.shadowMap.type=st2;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+ sun.shadow.mapSize.set(Math.max(256,Q.shadow),Math.max(256,Q.shadow));if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
  buildComposer();if(rebuildWater)buildWater(Q.refl);
  if(!skyCube||skyCube.width!==Q.cube||buildSkyCube.steps!==Q.steps){buildSkyCube(Q.cube,Q.steps);buildSkyCube.steps=Q.steps;}
  grass.count=Math.floor(grass.userData.max*Q.grass);partMul=Q.parts;
@@ -1612,8 +1613,8 @@ function applyQuality(rebuildWater=true){Q=QUAL[qName];
  $('btnQ').textContent='Gráficos: '+Q.name;fpsWin.cool=performance.now()+3000;}
 const fpsWin={frames:0,t0:performance.now(),cool:0,good:0,bad:0,lastRaise:0};
 function adaptFPS(now){const el=now-fpsWin.t0;if(el<1000)return;const fps=fpsWin.frames*1000/el;fpsWin.frames=0;fpsWin.t0=now;
- $('fps').textContent=Math.round(fps)+' FPS · '+Math.round(bufSize()[1])+'p';
- if(!started||now<fpsWin.cool||document.hidden)return;
+ $('fps').textContent=Math.round(fps)+' FPS · '+Math.round(bufSize()[1])+'p'+(fps<15&&GPU_NAME?' · '+GPU_NAME.replace(/^ANGLE \(|\)$/g,'').replace(/Direct3D.*$|\(0x[0-9a-f]+\)/gi,'').slice(0,48):'');
+ if(now<fpsWin.cool||document.hidden)return;
  if(fps<27){fpsWin.good=0;fpsWin.bad++;
   const rm=resMin();if(fpsWin.lastRaise&&now-fpsWin.lastRaise<4000)resCeil=Math.max(rm,Math.round((resScale-0.05)*100)/100);
   const stp=fps<20?0.15:0.07;if(resScale>rm+0.001){setRes(Math.max(rm,Math.round((resScale-stp)*100)/100));fpsWin.cool=now+(fps<20?600:1200);}
