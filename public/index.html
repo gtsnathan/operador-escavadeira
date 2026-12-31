@@ -28,6 +28,13 @@ canvas{display:block;width:100vw;height:100vh}
 .btn:hover{border-color:var(--y)}
 .btn.on{background:var(--y);color:var(--k);border-color:var(--y)}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--y);padding:10px 18px;font-size:20px;font-weight:700;border-radius:4px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90vw}
+#gpsP{position:fixed;right:14px;top:64px;width:300px;background:var(--panel);border-radius:4px;padding:10px 12px;font-size:15px;display:none;border-top:4px solid var(--y);z-index:7}
+#gpsP .r{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0}#gpsP .st{display:flex;align-items:center;gap:6px}#gpsP .st b{min-width:86px;text-align:center}
+#gpsP p{font-size:12px;opacity:.85;line-height:1.35;margin:6px 0 8px}#gpsP .btn.on,#btnGps.on{background:var(--y);color:#111}
+#gpsHud{position:fixed;right:14px;top:30%;width:118px;background:rgba(16,16,16,.84);border:2px solid var(--y);border-radius:6px;padding:6px 6px 8px;display:none;text-align:center;z-index:3;pointer-events:none}
+#gpsHud .h{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--y)}#gBar{display:flex;flex-direction:column;gap:3px;margin:5px auto;width:46px}#gBar i{height:9px;border-radius:2px;background:#333}
+#gBar i.r{background:#f53}#gBar i.g{background:#3e5;height:12px}#gBar i.b{background:#39f}#gTxt{font-size:17px;font-weight:700}#gSub{font-size:11px;opacity:.8}
+body.touch #gpsHud{top:24%;width:92px;padding:4px}body.touch #gBar i{height:6px}body.touch #gTxt{font-size:14px}body.touch #gpsP{top:44px;max-height:80vh;overflow:auto}
 #help{position:fixed;right:14px;top:110px;width:300px;background:var(--panel);border-radius:4px;padding:12px 14px;font-size:15px;line-height:1.35;display:none;border-top:4px solid var(--y)}
 #help h3{margin:0 0 6px;color:var(--y);letter-spacing:.08em;text-transform:uppercase;font-size:15px}
 #help table{width:100%;border-collapse:collapse}#help td{padding:2px 0;vertical-align:top}#help td:first-child{color:var(--y);font-weight:700;white-space:nowrap;padding-right:10px}
@@ -111,6 +118,7 @@ body.touch #hint{display:none}
 <div id="tr">
  <button class="btn" id="btnMenu">Missões</button>
  <button class="btn" id="btnMode">ANDAR</button>
+ <button class="btn" id="btnGps">GPS</button>
  <button class="btn" id="btnCam">1ª pessoa</button>
  <button class="btn" id="btnTime">Fim de tarde</button>
  <button class="btn" id="btnLight">Faróis</button>
@@ -120,6 +128,16 @@ body.touch #hint{display:none}
  <button class="btn" id="btnHelp">?</button>
 </div>
 
+<div id="gpsP">
+ <div class="r"><b>GPS de obra</b><button class="btn" id="gOn">Desligado</button></div>
+ <div class="r"><span>Profundidade</span><span class="st"><button class="btn" id="gDm">−</button><b id="gDv">1,00 m</b><button class="btn" id="gDp">+</button></span></div>
+ <div class="r"><span>Caimento</span><span class="st"><button class="btn" id="gSm">−</button><b id="gSv">0,0 %</b><button class="btn" id="gSp">+</button></span></div>
+ <div class="r"><button class="btn" id="gZero">Zerar aqui</button><button class="btn on" id="gLock">Trava: ligada</button></div>
+ <div class="r" id="gMisR"><button class="btn" id="gMis">Usar projeto da missão</button></div>
+ <p>A profundidade conta a partir do <b>ponto zero</b> (o chão onde a máquina estava ao zerar). O caimento desce na direção em que a máquina estava virada. No chão: <span style="color:#f75">vermelho = cortar</span>, <span style="color:#5f5">verde = no nível</span>, <span style="color:#6af">azul = aterrar</span>. Com a trava ligada, a concha ou a lâmina para no nível e não cava além.</p>
+ <button class="btn" id="gClose">Fechar</button>
+</div>
+<div id="gpsHud"><div class="h">GPS</div><div id="gBar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="gTxt">● no nível</div><div id="gSub"></div></div>
 <div id="help">
  <h3>Controles</h3>
  <table id="helpKeys">
@@ -129,6 +147,7 @@ body.touch #hint{display:none}
   <tr><td><kbd>I</kbd><kbd>K</kbd></td><td>Lança sobe / desce</td></tr>
   <tr><td><kbd>J</kbd><kbd>L</kbd></td><td>Braço recolhe / estende</td></tr>
   <tr><td><kbd>U</kbd><kbd>O</kbd></td><td>Concha fecha (cavar) / abre (despejar)</td></tr>
+  <tr><td><kbd>N</kbd></td><td>GPS de obra liga / desliga (botão GPS para ajustar)</td></tr>
   <tr><td><kbd>C</kbd></td><td>Câmera 1ª / 3ª pessoa</td></tr>
   <tr><td><kbd>F</kbd></td><td>Faróis liga / desliga</td></tr>
   <tr><td><kbd>T</kbd></td><td>Hora do dia</td></tr>
@@ -571,9 +590,11 @@ function relax(cx,cz,rad,talus){const [j0,j1]=range(cx,rad),[i0,i1]=range(cz,rad
   for(let o=0;o<4;o++){const n=k+OFF[o],ni=(n/V)|0,nj=n-ni*V;if(ni<1||nj<1||ni>N-1||nj>N-1)continue;
    const diff=H[k]-H[n];if(diff>talus){const m=(diff-talus)*0.3;H[k]-=m;H[n]+=m;mark(i,j);mark(ni,nj);}}}}
 function eraseTracks(x,z,r){if(Math.abs(x)>TRK_H+r||Math.abs(z)>TRK_H+r)return;tctx.globalCompositeOperation='source-over';tctx.setTransform(1,0,0,1,0,0);tctx.fillStyle='#000';tctx.beginPath();tctx.arc((x+TRK_H)*PXM,(z+TRK_H)*PXM,r*PXM,0,Math.PI*2);tctx.fill();trkDirty=true;}
+const GPS={on:false,lock:true,useMis:false,depth:1.0,slope:0,rx:0,rz:0,ry:0,dx:0,dz:1,zeroed:false};
+function gpsFloor(x,z){return GPS.on&&GPS.lock?gpsH(x,z):-1e9;}
 function dig(tip,maxVol,rr){const r=rr||Math.max(0.5,0.8*SZ),A=CELL*CELL;let vol=0;const [j0,j1]=range(tip.x,r),[i0,i1]=range(tip.z,r);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const x=-HALF+j*CELL,z=-HALF+i*CELL,d=Math.hypot(x-tip.x,z-tip.z);if(d>r)continue;
-  const k=i*V+j,target=Math.max(BEDROCK,tip.y+(d/r)*(d/r)*0.55);
+  const k=i*V+j,target=Math.max(BEDROCK,tip.y+(d/r)*(d/r)*0.55,gpsFloor(x,z));
   if(H[k]>target){let dh=H[k]-target;const room=(maxVol-vol)/A;if(room<=1e-6)break;if(dh>room)dh=room;H[k]-=dh;vol+=dh*A;mark(i,j);}}
  if(vol>0){relax(tip.x,tip.z,2.2,0.7);eraseTracks(tip.x,tip.z,1.2);}
  return vol;}
@@ -1630,7 +1651,7 @@ function cycleQ(){const i=QORDER.indexOf(qName);qName=QORDER[(i+1)%QORDER.length
 // =====================================================================
 const keys={};
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
- if(e.code==='KeyC')toggleCam();if(e.code==='KeyH')toggleHelp();if(e.code==='KeyF')setLights(!lightsOn);if(e.code==='KeyT')cycleTime();if(e.code==='KeyG')cycleQ();if(e.code==='KeyP'||e.code==='Space')actionPress();if(e.code==='KeyM'||e.code==='Escape')openMenu();
+ if(e.code==='KeyN')gpsToggle();if(e.code==='KeyC')toggleCam();if(e.code==='KeyH')toggleHelp();if(e.code==='KeyF')setLights(!lightsOn);if(e.code==='KeyT')cycleTime();if(e.code==='KeyG')cycleQ();if(e.code==='KeyP'||e.code==='Space')actionPress();if(e.code==='KeyM'||e.code==='Escape')openMenu();
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
@@ -1758,7 +1779,7 @@ function measure(){const r=[-9,-9,-9];bucketHits.length=0;for(const [o,p,k] of C
  tipObj.getWorldPosition(tip);return {tip:r[0],bk:r[1],arm:r[2],all:Math.max(r[0],r[1],r[2])};}
 function validPos(x,z){return Math.abs(x)<HALF-3&&Math.abs(z)<HALF-3&&!collidesTruck(x,z);}
 function levelAt(x,z,y){const r=0.6,A=CELL*CELL;let vol=0;const [j0,j1]=range(x,r),[i0,i1]=range(z,r);
- for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const xx=-HALF+j*CELL,zz=-HALF+i*CELL;if(Math.hypot(xx-x,zz-z)>r)continue;const k=i*V+j;if(H[k]>y){vol+=(H[k]-y)*A;H[k]=y;mark(i,j);}}
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const xx=-HALF+j*CELL,zz=-HALF+i*CELL;if(Math.hypot(xx-x,zz-z)>r)continue;const k=i*V+j,yy=Math.max(y,gpsFloor(xx,zz));if(H[k]>yy){vol+=(H[k]-yy)*A;H[k]=yy;mark(i,j);}}
  return vol;}
 function digAtTip(at){at=at||tip;const got=dig(at,CAP-st.load);if(got>0)rumble(0.1,0.35,70);if(got>0){st.load=Math.min(CAP,st.load+got);total+=got;
   digFx+=got*60;while(digFx>1){digFx--;spawn(tip.x,tip.y+0.3,tip.z,(rnd()-.5)*2,1.5+rnd()*2,(rnd()-.5)*2);}
@@ -1820,6 +1841,8 @@ function update(dt){
  st.bucket=clamp(st.bucket+cush(vel.bucket,st.bucket,...LIM.bucket)*1.15*ARMSPD*dt,LIM.bucket[0],LIM.bucket[1]);
  setJoints();
  let c1=measure();const tip1=tip.clone();
+ if(GPS.on&&GPS.lock){const f=gpsH(tip1.x,tip1.z);if(tip1.y<f-0.015&&tip1.y<tip0.y-1e-5){let ok=false;for(let it=0;it<14;it++){st.boom=Math.min(LIM.boom[1],st.boom+0.004);setJoints();tipObj.getWorldPosition(tip);if(tip.y>=f-0.015){ok=true;break;}}
+  if(!ok){Object.assign(st,prev);setJoints();}c1=measure();tip1.copy(tip);}}
  const cutting=!full&&tip.y>BEDROCK+0.1&&(vel.bucket>0.08||vel.stick>0.08);
  if(cutting&&bucketHits.length){let g=0;for(const h of bucketHits.slice()){if(st.load>=CAP-1e-4)break;g+=digAtTip(h);}if(g>0){dirtSnd=Math.min(1,g*25);spawnClods(tip.x,tip.y+0.25,tip.z,Math.min(3,g*30),0.6,1.3);const r=clamp(g/(dt*CAP)*0.12,0,0.45);vel.bucket*=1-r*dt*8;vel.stick*=1-r*dt*8;window.__dig=(window.__dig||0)*0.9+g/dt*0.1;}c1=measure();}
  const blkOf=c=>cutting?Math.max(c.arm,st.load>=CAP-1e-4?c.all:-9):c.all;
@@ -1958,7 +1981,7 @@ function groundPose(g,Lf,Lb,W){if(g===GR.g){graderPose();return;}const fx=Math.s
  g.position.set(MV.x,MV.y,MV.z);g.rotation.set(MV.pitch,MV.yaw,MV.roll,'YXZ');g.updateMatrixWorld(true);}
 // ---- terra: cortar até a altura da lâmina e aterrar buracos com a terra carregada
 function cutTo(x,z,y,r){const A=CELL*CELL;let vol=0;const [j0,j1]=range(x,r),[i0,i1]=range(z,r);
- for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=-HALF+j*CELL,cz=-HALF+i*CELL;if(Math.hypot(cx-x,cz-z)>r)continue;const k=i*V+j,t=Math.max(BEDROCK,y);if(H[k]>t){vol+=(H[k]-t)*A;H[k]=t;mark(i,j);}}
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=-HALF+j*CELL,cz=-HALF+i*CELL;if(Math.hypot(cx-x,cz-z)>r)continue;const k=i*V+j,t=Math.max(BEDROCK,y,gpsFloor(cx,cz));if(H[k]>t){vol+=(H[k]-t)*A;H[k]=t;mark(i,j);}}
  return vol;}
 function fillTo(x,z,y,maxVol,r){const A=CELL*CELL;let vol=0;const [j0,j1]=range(x,r),[i0,i1]=range(z,r);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=-HALF+j*CELL,cz=-HALF+i*CELL;if(Math.hypot(cx-x,cz-z)>r)continue;const k=i*V+j;if(H[k]<y){let dh=y-H[k];const room=(maxVol-vol)/A;if(room<=1e-6)return vol;if(dh>room)dh=room;H[k]+=dh;vol+=dh*A;mark(i,j);}}
@@ -2230,8 +2253,8 @@ function machStep(dt,I){const D=machActive(),O=D.o;let dirt=0,arm=0;
  let tpen0=-9;if(MACH==='retro'&&RT.back){_mq.copy(RT_TIP);RT.bkg.localToWorld(_mq);tpen0=getH(_mq.x,_mq.z)-_mq.y;}
  if(MACH==='trator'){DZ.ang=clamp(DZ.ang+cush(I.swing,DZ.ang,-0.44,0.44)*0.32*dt,-0.44,0.44);DZ.B.windrow=Math.abs(DZ.ang)>0.06?Math.sign(DZ.ang):0;DZ.B.wk=Math.min(1,Math.abs(DZ.ang)/0.35);
   DZ.lift=clamp(DZ.lift+cush(I.boom,DZ.lift,-0.2,0.36)*0.3*dt,-0.2,0.36);DZ.pitch=clamp(DZ.pitch+cush(I.bucket,DZ.pitch,-0.25,0.3)*0.35*dt,-0.25,0.3);DZ.rip=clamp(DZ.rip+cush(-I.stick,DZ.rip,0,0.9)*0.5*dt,0,0.9);dzSet();
-  arm=Math.abs(I.boom)+Math.abs(I.bucket)*0.5+Math.abs(I.stick)*0.5+Math.abs(I.swing)*0.5;}
- else if(MACH==='patrol'){GR.h=clamp(GR.h+cush(I.boom,GR.h,-0.35,0.55)*0.28*dt,-0.35,0.55);GR.ang=clamp(GR.ang+cush(I.swing,GR.ang,-0.95,0.95)*0.35*dt,-0.95,0.95);GR.shift=clamp(GR.shift-I.bucket*0.4*dt,-0.75,0.75);GR.B.windrow=GR.ang>=0?1:-1;grSet();
+  arm=Math.abs(I.boom)+Math.abs(I.bucket)*0.5+Math.abs(I.stick)*0.5+Math.abs(I.swing)*0.5;if(GPS.on&&GPS.lock&&DZ.lift<j0[0]){const p=gpsPoint();if(p.y<gpsH(p.x,p.z)-0.02){DZ.lift=j0[0];dzSet();}}}
+ else if(MACH==='patrol'){GR.h=clamp(GR.h+cush(I.boom,GR.h,-0.35,0.55)*0.28*dt,-0.35,0.55);GR.ang=clamp(GR.ang+cush(I.swing,GR.ang,-0.95,0.95)*0.35*dt,-0.95,0.95);GR.shift=clamp(GR.shift-I.bucket*0.4*dt,-0.75,0.75);GR.B.windrow=GR.ang>=0?1:-1;grSet();if(GPS.on&&GPS.lock&&GR.h<j0[0]){const p=gpsPoint();if(p.y<gpsH(p.x,p.z)-0.02){GR.h=j0[0];grSet();}}
   arm=Math.abs(I.boom)+Math.abs(I.swing)*0.6+Math.abs(I.bucket)*0.4;}
  else{RT.stab=clamp(RT.stab+(RT.back?1:-1)*dt*1.2,0,1);
   if(RT.back){RT.sw=clamp(RT.sw+cush(I.swing,RT.sw,-1.4,1.4)*0.55*dt,-1.4,1.4);RT.bb=clamp(RT.bb+cush(I.boom,RT.bb,-0.2,1.15)*0.5*dt,-0.2,1.15);
@@ -2410,8 +2433,54 @@ function trackPlane(x,z){const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw),D=machAct
  return getH(MV.x-fx*Lb,MV.z-fz*Lb)+l*Math.tan(MV.roll);}
 function bladeTarget(x,z){const p=trackPlane(x,z),t=mission&&mission.tgt?mission.tgt(x,z):null;if(t==null)return p-EASY_CUT;return Math.max(t,p-0.3);}
 function easyBlade(I,dt,obj,pts){EASY_CUT=clamp(EASY_CUT-I.boom*0.2*dt,-0.25,0.4);
- _mq.copy(pts[(pts.length/2)|0]);obj.localToWorld(_mq);const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw);const tg=bladeTarget(_mq.x+fx*0.4,_mq.z+fz*0.4);
+ _mq.copy(pts[(pts.length/2)|0]);obj.localToWorld(_mq);const fx=Math.sin(MV.yaw),fz=Math.cos(MV.yaw),ax=_mq.x+fx*0.4,az=_mq.z+fz*0.4;const tg=GPS.on?Math.max(gpsH(ax,az),trackPlane(ax,az)-0.3):bladeTarget(ax,az);
  I.boom=clamp((tg-_mq.y)*5,-1,1);}
+// ===================== GPS DE OBRA (controle de máquina 3D): profundidade, caimento, trava e mapa de corte/aterro =====================
+let gpsMesh=null,gpsFrame=0,gpsMid=null;const GPS_N=60,_gp=new THREE.Vector3();
+function gpsYaw(){return MACH==='escavadeira'?st.yaw:MV.yaw;}
+function gpsZero(){const x=MACH==='escavadeira'?st.x:MV.x,z=MACH==='escavadeira'?st.z:MV.z,y=gpsYaw();GPS.rx=x;GPS.rz=z;GPS.ry=getH(x,z);GPS.dx=Math.sin(y);GPS.dz=Math.cos(y);GPS.zeroed=true;gpsMid=mission?mission.id:null;}
+function gpsPlane(x,z){return GPS.ry-GPS.depth-GPS.slope/100*((x-GPS.rx)*GPS.dx+(z-GPS.rz)*GPS.dz);}
+function gpsH(x,z){if(GPS.useMis&&mission&&mission.tgt){const t=mission.tgt(x,z);if(t!=null)return t;}return gpsPlane(x,z);}
+function gpsPoint(){if(MACH==='escavadeira'){tipObj.getWorldPosition(_gp);return _gp;}
+ if(MACH==='trator'){_gp.copy(DZ.pts[6]);DZ.bl.localToWorld(_gp);return _gp;}if(MACH==='patrol'){_gp.copy(GR.pts[6]);GR.bg.localToWorld(_gp);return _gp;}
+ if(RT.back){_gp.copy(RT_TIP);RT.bkg.localToWorld(_gp);return _gp;}_gp.copy(RT.lpts[(RT.lpts.length/2)|0]);RT.lbk.localToWorld(_gp);return _gp;}
+const fmtM=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' m';
+function gpsUI(){$('gOn').textContent=GPS.on?'Ligado':'Desligado';$('gOn').classList.toggle('on',GPS.on);
+ $('gDv').textContent=(GPS.depth>=0?'':'+')+Math.abs(GPS.depth).toFixed(2).replace('.',',')+' m'+(GPS.depth>=0?'':' (aterro)');
+ $('gSv').textContent=(GPS.slope>0?'+':'')+GPS.slope.toFixed(1).replace('.',',')+' %';
+ $('gLock').textContent='Trava: '+(GPS.lock?'ligada':'desligada');$('gLock').classList.toggle('on',GPS.lock);
+ const hm=!!(mission&&mission.tgt);$('gMisR').style.display=hm?'flex':'none';$('gMis').textContent=GPS.useMis?'Usando projeto da missão':'Usar projeto da missão';$('gMis').classList.toggle('on',GPS.useMis);
+ $('btnGps').classList.toggle('on',GPS.on);$('gpsHud').style.display=GPS.on?'block':'none';if(gpsMesh)gpsMesh.visible=GPS.on;}
+function gpsToggle(v){GPS.on=v==null?!GPS.on:v;if(GPS.on&&(!GPS.zeroed||gpsMid!==(mission?mission.id:null)))gpsZero();if(GPS.on)gpsFrame=0;gpsUI();toast(GPS.on?'GPS ligado: '+(GPS.lock?'a concha/lâmina para no nível do projeto':'só mostra o nível (trava desligada)'):'GPS desligado');}
+{const P=$('gpsP'),rep=(id,f)=>{const b=$(id);let t=null;const go=()=>{f();gpsUI();gpsFrame=0;};b.addEventListener('pointerdown',e=>{e.preventDefault();go();let n=0;t=setInterval(()=>{if(++n>3)go();},120);});const st2=()=>{clearInterval(t);t=null;};b.addEventListener('pointerup',st2);b.addEventListener('pointerleave',st2);b.addEventListener('pointercancel',st2);};
+ $('btnGps').onclick=()=>{P.style.display=P.style.display==='block'?'none':'block';gpsUI();};
+ $('gClose').onclick=()=>{P.style.display='none';};
+ $('gOn').onclick=()=>gpsToggle();
+ rep('gDm',()=>{GPS.depth=Math.round(Math.max(-2,GPS.depth-0.1)*100)/100;});rep('gDp',()=>{GPS.depth=Math.round(Math.min(6,GPS.depth+0.1)*100)/100;});
+ rep('gSm',()=>{GPS.slope=Math.round(Math.max(-15,GPS.slope-0.5)*10)/10;});rep('gSp',()=>{GPS.slope=Math.round(Math.min(15,GPS.slope+0.5)*10)/10;});
+ $('gZero').onclick=()=>{gpsZero();gpsFrame=0;toast('Ponto zero marcado aqui. Caimento na direção da máquina.');};
+ $('gLock').onclick=()=>{GPS.lock=!GPS.lock;gpsUI();};
+ $('gMis').onclick=()=>{GPS.useMis=!GPS.useMis;gpsUI();gpsFrame=0;};}
+// mapa de corte/aterro desenhado em cima do terreno, em volta da máquina
+{const n=GPS_N+1,g=new THREE.BufferGeometry(),pos=new Float32Array(n*n*3),col=new Float32Array(n*n*4),idx=[];
+ for(let i=0;i<GPS_N;i++)for(let j=0;j<GPS_N;j++){const a=i*n+j,b=a+1,c=a+n,d=c+1;idx.push(a,c,b,b,c,d);}
+ g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,4));
+ const m=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ gpsMesh=new THREE.Mesh(g,m);gpsMesh.frustumCulled=false;gpsMesh.renderOrder=3;gpsMesh.visible=false;scene.add(gpsMesh);}
+function gpsMap(){const n=GPS_N+1,g=gpsMesh.geometry,P=g.attributes.position.array,C=g.attributes.color.array,cx=MACH==='escavadeira'?st.x:MV.x,cz=MACH==='escavadeira'?st.z:MV.z;
+ const j0=Math.round((cx+HALF)/CELL)-GPS_N/2,i0=Math.round((cz+HALF)/CELL)-GPS_N/2;
+ for(let a=0;a<n;a++)for(let b=0;b<n;b++){const v=a*n+b,i=clamp(i0+a,0,N),j=clamp(j0+b,0,N),x=-HALF+j*CELL,z=-HALF+i*CELL,h=H[i*V+j],d=h-gpsH(x,z);
+  P[v*3]=x;P[v*3+1]=h+0.03;P[v*3+2]=z;
+  const e=Math.min(a,b,GPS_N-a,GPS_N-b)/6,al=Math.min(1,e)*0.36;let r,gg,bb;
+  if(Math.abs(d)<=0.04){r=0.15;gg=1.0;bb=0.25;}else if(d>0){const k=Math.min(1,d/0.8);r=1.0;gg=0.75*(1-k)+0.08;bb=0.05;}else{const k=Math.min(1,-d/0.8);r=0.1;gg=0.55*(1-k)+0.2;bb=1.0;}
+  C[v*4]=r;C[v*4+1]=gg;C[v*4+2]=bb;C[v*4+3]=al;}
+ g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;}
+function gpsUpdate(){if(!GPS.on)return;if(gpsMid!==(mission?mission.id:null)){gpsZero();gpsUI();}
+ if(gpsFrame--<=0){gpsMap();gpsFrame=5;}
+ const p=gpsPoint(),dv=p.y-gpsH(p.x,p.z),seg=clamp(Math.round(dv/0.1),-4,4);
+ const lb=$('gBar').children;for(let k=0;k<lb.length;k++){const s=4-k;lb[k].className=s===seg?(s===0?'g':s>0?'r':'b'):'';}
+ const t=$('gTxt');if(Math.abs(dv)<=0.03){t.textContent='● no nível';t.style.color='#5f5';}else if(dv>0){t.textContent='▲ '+fmtM(dv).replace('−','');t.style.color='#f75';}else{t.textContent='▼ '+fmtM(-dv).replace('−','');t.style.color='#6af';}
+ $('gSub').textContent=MACH==='escavadeira'||(MACH==='retro'&&RT.back)?(dv>0.03?'dentes acima do projeto':dv<-0.03?'dentes abaixo do projeto':'dentes no projeto'):(dv>0.03?'lâmina acima':dv<-0.03?'lâmina abaixo':'lâmina no projeto');}
 // ---- seta e anel amarelos mostrando onde ir
 const guideG=new THREE.Group();scene.add(guideG);guideG.visible=false;
 const gMat=new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.25,0.2),toneMapped:false,transparent:true,opacity:0.92,depthWrite:false});
@@ -2785,7 +2854,7 @@ function loop(now){requestAnimationFrame(loop);
  pollPad();{const ov=menuOverlay();if(pad.gp){if(ov)padMenu(now,ov);else if(started)padGame();}}
  if(isTouch&&innerHeight>innerWidth)return;
  if(started)update(dt);else{clock+=dt;tpYaw+=dt*0.08;updTruck(0);}
- render(dt);updHUD(dt);updGuide(dt);
+ render(dt);updHUD(dt);updGuide(dt);gpsUpdate();
  fpsWin.frames++;adaptFPS(now);}
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();setRes(resScale);});
@@ -2804,7 +2873,8 @@ if(SOFT_GPU)setTimeout(()=>toast('Seu navegador está sem aceleração de vídeo
 applyModel(modelIdx);
 {const box=$('machChips');MACHS.forEach(m=>{const c=document.createElement('button');c.className='chip';c.dataset.k=m.key;c.title=m.desc;c.innerHTML='<b>'+m.name+'</b>';c.onclick=()=>applyMach(m.key);box.appendChild(c);});}
 document.querySelectorAll('#easyChips .chip').forEach(c=>c.onclick=()=>{applyEasy(c.dataset.k==='1');toast(c.dataset.k==='1'?'Controle fácil: a concha vai aonde você aponta, a lâmina se nivela sozinha e a seta mostra o que fazer.':'Controle normal: cada cilindro no seu comando, sem ajuda.',4200);});
-applyMach(MACH,true);applyEasy(EASY);buildMenu();setupMission(0);
+applyMach(MACH,true);applyEasy(EASY);buildMenu();setupMission(0);gpsUI();
+
 
 
 
